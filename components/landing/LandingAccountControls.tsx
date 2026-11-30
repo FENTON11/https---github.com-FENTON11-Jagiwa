@@ -117,7 +117,7 @@ export function LandingAccountControls() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link href="/dashboard">Open dashboard</Link>
+              <Link href="/workspace">Open workspace</Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem

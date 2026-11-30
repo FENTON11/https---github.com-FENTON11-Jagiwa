@@ -22,7 +22,6 @@ const Signup = () => {
     register,
     handleSubmit,
     watch,
-    setError,
     formState: { errors },
   } = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
@@ -34,8 +33,8 @@ const Signup = () => {
     try {
       setLoading(true);
       const result = await signUp(data);
-      if (result.token) {
-        router.push("/sign-in");
+      if (result.redirectTo) {
+        router.replace(result.redirectTo);
       }
     } catch (error) {
       toast.error(

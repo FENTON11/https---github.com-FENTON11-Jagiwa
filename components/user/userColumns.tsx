@@ -21,10 +21,14 @@ import {
   ShieldCheck,
   Ban,
   CheckCircle2,
+  Clock3,
   XCircle,
+  Gamepad2,
+  Store,
 } from "lucide-react";
 import Link from "next/link";
 import { User as UserType, UserRole } from "@/typing";
+import { InviteUserActions } from "@/components/user/InviteUserActions";
 
 const isBanned = (user: UserType): boolean => {
   if (!user.banned) return false;
@@ -41,7 +45,48 @@ const getUserDisplayName = (user: UserType): string => {
 // User Badge Component
 export function UserBadge({ user }: { user: UserType }) {
   const getRoleConfig = (role: UserRole) => {
-    const configs = {
+    const configs: Record<UserRole, {
+      icon: typeof User;
+      bgColor: string;
+      textColor: string;
+      borderColor: string;
+      label: string;
+    }> = {
+      [UserRole.SHOP_ATTENDANT]: {
+        icon: Store,
+        bgColor: "bg-green-500/10",
+        textColor: "text-green-700",
+        borderColor: "border-green-200",
+        label: "Shop attendant",
+      },
+      [UserRole.SECURITY]: {
+        icon: Shield,
+        bgColor: "bg-blue-500/10",
+        textColor: "text-blue-700",
+        borderColor: "border-blue-200",
+        label: "Security",
+      },
+      [UserRole.MANAGER]: {
+        icon: Shield,
+        bgColor: "bg-indigo-500/10",
+        textColor: "text-indigo-700",
+        borderColor: "border-indigo-200",
+        label: "Manager",
+      },
+      [UserRole.OWNER]: {
+        icon: ShieldCheck,
+        bgColor: "bg-purple-500/10",
+        textColor: "text-purple-700",
+        borderColor: "border-purple-200",
+        label: "Owner",
+      },
+      [UserRole.GAMER]: {
+        icon: Gamepad2,
+        bgColor: "bg-orange-500/10",
+        textColor: "text-orange-700",
+        borderColor: "border-orange-200",
+        label: "Gamer",
+      },
       [UserRole.ADMIN]: {
         icon: ShieldAlert,
         bgColor: "bg-red-500/10",
@@ -56,37 +101,23 @@ export function UserBadge({ user }: { user: UserType }) {
         borderColor: "border-purple-200",
         label: "Super Admin",
       },
-      [UserRole.MODERATOR]: {
-        icon: Shield,
-        bgColor: "bg-blue-500/10",
-        textColor: "text-blue-700",
-        borderColor: "border-blue-200",
-        label: "Moderator",
-      },
-      [UserRole.EDITOR]: {
-        icon: Shield,
-        bgColor: "bg-green-500/10",
-        textColor: "text-green-700",
-        borderColor: "border-green-200",
-        label: "Editor",
-      },
-      // [UserRole.VIEWER]: {
-      //   icon: User,
-      //   bgColor: "bg-gray-500/10",
-      //   textColor: "text-gray-700",
-      //   borderColor: "border-gray-200",
-      //   label: "Viewer"
-      // },
       [UserRole.USER]: {
         icon: User,
         bgColor: "bg-gray-500/10",
         textColor: "text-gray-700",
         borderColor: "border-gray-200",
-        label: "User",
+        label: "Waiting",
+      },
+      [UserRole.UNKNOWN]: {
+        icon: Clock3,
+        bgColor: "bg-yellow-500/10",
+        textColor: "text-yellow-700",
+        borderColor: "border-yellow-200",
+        label: "Waiting",
       },
     };
 
-    return configs[role] || configs[UserRole.USER];
+    return configs[role];
   };
 
   const getStatusConfig = (user: UserType) => {
@@ -358,8 +389,13 @@ export const columns: ColumnDef<UserType>[] = [
                 Unban User
               </DropdownMenuItem>
             )}
-            {user.role !== UserRole.ADMIN && (
-              <DropdownMenuItem>Make Admin</DropdownMenuItem>
+            {(user.role === UserRole.UNKNOWN ||
+              user.role === UserRole.USER) && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Invite to Jagiwa</DropdownMenuLabel>
+                <InviteUserActions userId={user.id} email={user.email} />
+              </>
             )}
           </DropdownMenuContent>
         </DropdownMenu>
@@ -371,11 +407,13 @@ export const columns: ColumnDef<UserType>[] = [
 // Optional: Filter components for the table
 export const roleFilterOptions = [
   { label: "All Roles", value: "all" },
+  { label: "Owner", value: UserRole.OWNER },
+  { label: "Manager", value: UserRole.MANAGER },
   { label: "Admin", value: UserRole.ADMIN },
-  { label: "Moderator", value: UserRole.MODERATOR },
-  { label: "Editor", value: UserRole.EDITOR },
-  { label: "User", value: UserRole.USER },
-  // { label: "Viewer", value: UserRole.VIEWER },
+  { label: "Shop attendant", value: UserRole.SHOP_ATTENDANT },
+  { label: "Security", value: UserRole.SECURITY },
+  { label: "Gamer", value: UserRole.GAMER },
+  { label: "Waiting", value: UserRole.UNKNOWN },
 ];
 
 export const statusFilterOptions = [

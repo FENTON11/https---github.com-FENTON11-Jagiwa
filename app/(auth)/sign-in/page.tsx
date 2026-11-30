@@ -2,8 +2,8 @@
 import { motion } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Mail, Lock, Eye, EyeOff, Github } from "lucide-react";
-import { useEffect, useState, useTransition } from "react";
+import { Mail, Lock, Eye, EyeOff } from "lucide-react";
+import { useState, useTransition } from "react";
 import { loginSchema, type LoginFormData } from "@/schema/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +15,7 @@ import { useRouter } from "next/navigation";
 import { signInWithCredentials, signinWithSocial } from "@/lib/actions/auth";
 
 const SignIn = () => {
-  const [isPending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
 
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -43,7 +43,7 @@ const SignIn = () => {
       const result = await signInWithCredentials(data);
       if (result) {
         toast.success("Signed in successfully!");
-        router.push("/");
+        router.replace(result.redirectTo);
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Sign in failed");
@@ -250,7 +250,7 @@ const SignIn = () => {
             className="text-center mt-6"
           >
             <p className="text-muted-foreground">
-              Don't have an account?{" "}
+              Don&apos;t have an account?{" "}
               <Link
                 href="/sign-up"
                 className="text-primary hover:text-primary/80 font-medium transition-colors"

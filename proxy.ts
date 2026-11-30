@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { auth } from "./lib/auth";
+import {
+  dashboardRoles,
+  getRoleHomePath,
+  isPendingUserRole,
+  normalizeUserRole,
+} from "./lib/roles";
+
 export async function proxy(request: NextRequest) {
   const session = await auth.api.getSession({
     // This endpoint requires session cookies.
@@ -11,8 +18,13 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/sign-in", request.url));
   }
 
-  if (!session.user.role || session.user.role !== "admin") {
-    return NextResponse.redirect(new URL("/", request.url));
+  const role = normalizeUserRole(session.user.role);
+  if (isPendingUserRole(role)) {
+    return NextResponse.redirect(new URL("/waiting-room", request.url));
+  }
+
+  if (!dashboardRoles.includes(role)) {
+    return NextResponse.redirect(new URL(getRoleHomePath(role), request.url));
   }
   return NextResponse.next();
 }
