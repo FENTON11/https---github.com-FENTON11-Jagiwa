@@ -1,20 +1,12 @@
-"use client";
-
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { motion } from "framer-motion";
 import {
   ArrowDown,
   ArrowRight,
   BarChart3,
   Boxes,
   Check,
-  ChevronDown,
   Clock3,
-  CircleUserRound,
   LockKeyhole,
-  LogOut,
   PackageCheck,
   Play,
   ShieldCheck,
@@ -24,26 +16,16 @@ import {
   Users,
   Wifi,
 } from "lucide-react";
+import { LandingAccountControls } from "@/components/landing/LandingAccountControls";
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { ModeToggle } from "@/components/theme/ThemeToggle";
-import { authClient } from "@/lib/auth-client";
-import { toast } from "sonner";
+  DashboardPreview,
+  HeroEntrance,
+  Reveal,
+} from "@/components/landing/LandingMotion";
 
 const stats = [
   { value: "4,200+", label: "shops run on Jagiwa" },
-  { value: "₦18.4B", label: "sales tracked yearly" },
+  { value: "Ksh 18.4B", label: "sales tracked yearly" },
   { value: "31%", label: "average shrinkage reduction" },
   { value: "9 min", label: "to open your catalogue" },
 ];
@@ -75,335 +57,12 @@ const features = [
   },
 ];
 
-const salesBars = [38, 58, 46, 74, 52, 83, 61, 43, 69, 92, 63, 76, 49, 87];
-
 const pricingFeatures = [
   { icon: Wifi, text: "Unlimited CRUD + barcode printing" },
   { icon: TrendingUp, text: "Live sales analytics + WhatsApp reports" },
   { icon: Users, text: "Staff PINs, roles & void approvals" },
   { icon: LockKeyhole, text: "Offline mode + M-Pesa / cash / card" },
 ];
-
-function LandingAccountControls() {
-  const { data: session, isPending, error: sessionError } =
-    authClient.useSession();
-  const router = useRouter();
-  const [isSigningOut, setIsSigningOut] = useState(false);
-
-  const handleSignOut = async () => {
-    setIsSigningOut(true);
-    try {
-      const { error } = await authClient.signOut();
-      if (error) {
-        throw new Error(error.message || "Unable to sign out.");
-      }
-      toast.success("You have been signed out.");
-      router.refresh();
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Unable to sign out.",
-      );
-    } finally {
-      setIsSigningOut(false);
-    }
-  };
-
-  return (
-    <div className="flex items-center gap-1">
-      {sessionError ? (
-        <span role="status" className="text-xs text-muted-foreground">
-          Session unavailable
-        </span>
-      ) : isPending ? (
-        <span
-          aria-live="polite"
-          className="text-xs text-muted-foreground"
-        >
-          Checking account
-        </span>
-      ) : session ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2 py-1.5 text-left text-foreground transition-colors hover:bg-accent sm:gap-2.5 sm:px-3"
-            >
-              <Avatar className="h-8 w-8">
-                {session.user.image && (
-                  <AvatarImage
-                    src={session.user.image}
-                    alt={`${session.user.name || "Account"} profile`}
-                  />
-                )}
-                <AvatarFallback>
-                  {(session.user.name || session.user.email || "U")
-                    .slice(0, 1)
-                    .toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-              <span className="flex flex-col">
-                <span className="text-xs font-semibold sm:text-sm">
-                  {session.user.name || "My account"}
-                </span>
-                <span className="text-[11px] text-muted-foreground">
-                  Signed in
-                </span>
-              </span>
-              <ChevronDown className="h-4 w-4 text-muted-foreground" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64">
-            <DropdownMenuLabel className="font-normal">
-              <div className="flex items-center gap-3">
-                <Avatar>
-                  {session.user.image && (
-                    <AvatarImage
-                      src={session.user.image}
-                      alt={`${session.user.name || "Account"} profile`}
-                    />
-                  )}
-                  <AvatarFallback>
-                    {(session.user.name || session.user.email || "U")
-                      .slice(0, 1)
-                      .toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-sm font-medium text-foreground">
-                    {session.user.name || "Account"}
-                  </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {session.user.email}
-                  </span>
-                </span>
-              </div>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link href="/dashboard">Open dashboard</Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              disabled={isSigningOut}
-              onSelect={() => void handleSignOut()}
-            >
-              <LogOut className="mr-2 h-4 w-4" />
-              {isSigningOut ? "Signing out..." : "Log out"}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2 py-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-accent sm:gap-2 sm:px-3"
-            >
-              <CircleUserRound className="h-5 w-5" />
-              <span>Signed out</span>
-              <ChevronDown className="h-4 w-4 text-muted-foreground" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel className="font-normal text-muted-foreground">
-              You&apos;re currently signed out
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link href="/sign-in">Sign in</Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/sign-up">Create account</Link>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-      <ModeToggle />
-    </div>
-  );
-}
-
-function Reveal({
-  children,
-  className,
-  delay = 0,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  delay?: number;
-}) {
-  return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y: 22 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.18 }}
-      transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-function DashboardPreview() {
-  return (
-    <motion.div
-      id="dashboard"
-      className="relative mx-auto w-full max-w-[620px]"
-      initial={{ opacity: 0, y: 24, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.8, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-    >
-      <div className="overflow-hidden rounded-[26px] border border-border bg-card p-2.5 shadow-[0_24px_70px_-34px_rgba(19,54,42,0.35)] sm:p-3">
-        <div className="flex items-center gap-1.5 border-b border-border px-2 pb-3 pt-1">
-          <span className="h-2 w-2 rounded-full bg-border" />
-          <span className="h-2 w-2 rounded-full bg-border" />
-          <span className="h-2 w-2 rounded-full bg-brand-accent" />
-          <div className="ml-4 flex-1 rounded-md bg-background py-1.5 text-center text-[14px] text-muted-foreground">
-            🔒 app.jagiwa.shop/dashboard
-          </div>
-          <span className="ml-2 hidden rounded-full bg-secondary px-2 py-1 text-[14px] font-medium text-primary sm:inline-flex">
-            ● All tills synced
-          </span>
-        </div>
-
-        <div className="grid min-h-[300px] grid-cols-[90px_1fr] sm:grid-cols-[112px_1fr]">
-          <aside className="space-y-1 bg-primary p-2 pt-4 text-[14px] text-primary-foreground/75 sm:p-3 sm:pt-5 sm:text-[15px]">
-            {[
-              ["▦", "Overview"],
-              ["⬡", "Products"],
-              ["↗", "Sales"],
-              ["♙", "Staff"],
-              ["◇", "Security"],
-            ].map(([icon, label], index) => (
-              <div
-                key={label}
-                className={`flex items-center gap-2 rounded-md px-2 py-2 ${
-                  index === 0
-                    ? "bg-primary-foreground/15 text-primary-foreground"
-                    : ""
-                }`}
-              >
-                <span>{icon}</span>
-                <span>{label}</span>
-              </div>
-            ))}
-            <div className="mt-8 rounded-md bg-primary-foreground/10 p-2 leading-4 text-primary-foreground/75">
-              Till #2 · Open
-              <br />
-              <span className="text-[14px]">Synced just now</span>
-            </div>
-          </aside>
-
-          <div className="min-w-0 bg-muted p-3 sm:p-4">
-            <div className="mb-3 flex items-start justify-between gap-2">
-              <div>
-                <p className="text-[16px] font-bold text-foreground sm:text-[17px]">
-                  Saturday sales
-                </p>
-                <p className="mt-0.5 text-[14px] text-muted-foreground sm:text-[14px]">
-                  Mama Ngu Mini-Market · Today
-                </p>
-              </div>
-              <span className="rounded border border-border bg-card px-2 py-1 text-[14px] text-muted-foreground">
-                Today⌄
-              </span>
-            </div>
-
-            <div className="mb-3 grid grid-cols-3 gap-1.5 sm:gap-2">
-              {[
-                ["Revenue", "₦842,500", "+18.2% vs Fri"],
-                ["Items sold", "1,214", "+96 today"],
-                ["Active staff", "6 / 8", "2 late logins"],
-              ].map(([label, amount, change], index) => (
-                <div
-                  key={label}
-                  className="rounded-lg border border-border bg-card p-2 sm:p-2.5"
-                >
-                  <p className="text-[14px] text-muted-foreground">{label}</p>
-                  <p className="my-1 text-[16px] font-bold text-foreground sm:text-[17px]">
-                    {amount}
-                  </p>
-                  <p
-                    className={`text-[14px] sm:text-[14px] ${
-                      index === 2 ? "text-brand-accent" : "text-primary"
-                    }`}
-                  >
-                    {change}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="rounded-lg border border-border bg-card p-2.5 sm:p-3">
-              <div className="mb-3 flex items-center justify-between">
-                <p className="text-[14px] font-semibold text-foreground sm:text-[15px]">
-                  Hourly sales
-                </p>
-                <p className="text-[14px] text-muted-foreground sm:text-[14px]">
-                  <span className="text-primary">● Till</span>
-                  <span className="ml-2 text-brand-accent">● Online</span>
-                </p>
-              </div>
-              <div className="flex h-[92px] items-end gap-1 border-b border-border px-1 sm:h-[108px] sm:gap-1.5">
-                {salesBars.map((height, index) => (
-                  <motion.div
-                    key={index}
-                    className={`flex-1 rounded-t-[3px] ${
-                      index % 4 === 2 ? "bg-brand-accent" : "bg-primary/90"
-                    }`}
-                    initial={{ height: 0 }}
-                    animate={{ height: `${height}%` }}
-                    transition={{
-                      duration: 0.7,
-                      delay: 0.55 + index * 0.035,
-                      ease: "easeOut",
-                    }}
-                  />
-                ))}
-              </div>
-              <div className="mt-1 flex justify-between text-[14px] text-muted-foreground">
-                <span>8am</span>
-                <span>10am</span>
-                <span>12pm</span>
-                <span>2pm</span>
-                <span>4pm</span>
-                <span>6pm</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <motion.div
-        className="absolute -right-2 top-[18%] rounded-xl border border-border bg-card px-3 py-2 shadow-lg sm:-right-5"
-        animate={{ y: [0, -6, 0] }}
-        transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-      >
-        <p className="text-[14px] text-muted-foreground">↗ +48k</p>
-        <p className="text-[14px] font-semibold text-primary">
-          Today&apos;s sales
-        </p>
-      </motion.div>
-      <motion.div
-        className="absolute -bottom-4 left-2 rounded-xl border border-border bg-card px-3 py-2 shadow-lg sm:-left-5"
-        animate={{ y: [0, 5, 0] }}
-        transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
-      >
-        <div className="flex items-center gap-2">
-          <span className="rounded-md bg-brand-accent p-1 text-brand-accent-foreground">
-            <ShieldCheck className="h-3 w-3" />
-          </span>
-          <span className="text-[14px] leading-4 text-muted-foreground">
-            <strong className="block text-foreground">Void blocked · Till #1</strong>
-            Manager approval required
-          </span>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-}
 
 export default function HomePage() {
   return (
@@ -413,27 +72,40 @@ export default function HomePage() {
           aria-label="Main navigation"
           className="mx-auto flex h-[68px] max-w-[1160px] items-center justify-between px-3 sm:px-5 lg:px-8"
         >
-          <Link href="/" className="flex items-center gap-2.5" aria-label="Jagiwa home">
+          <Link
+            href="/"
+            className="flex items-center gap-2.5"
+            aria-label="Jagiwa home"
+          >
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-[17px] font-bold text-primary-foreground">
               J
             </span>
             <span className="text-[17px] font-bold tracking-tight">jagiwa</span>
-            <span className="hidden rounded-sm bg-brand-accent/10 px-2 py-1 text-[14px] font-medium text-brand-accent sm:inline">
-              for shops
-            </span>
           </Link>
 
           <div className="hidden items-center gap-6 text-[16px] font-medium text-muted-foreground md:flex">
-            <a className="transition-colors hover:text-brand-accent" href="#features">
+            <a
+              className="transition-colors hover:text-brand-accent"
+              href="#features"
+            >
               Inventory
             </a>
-            <a className="transition-colors hover:text-brand-accent" href="#analytics">
+            <a
+              className="transition-colors hover:text-brand-accent"
+              href="#analytics"
+            >
               Analytics
             </a>
-            <a className="transition-colors hover:text-brand-accent" href="#security">
+            <a
+              className="transition-colors hover:text-brand-accent"
+              href="#security"
+            >
               Staff &amp; Security
             </a>
-            <a className="transition-colors hover:text-brand-accent" href="#pricing">
+            <a
+              className="transition-colors hover:text-brand-accent"
+              href="#pricing"
+            >
               Pricing
             </a>
           </div>
@@ -443,11 +115,7 @@ export default function HomePage() {
       </header>
 
       <section className="mx-auto grid max-w-[1160px] items-center gap-14 px-5 pb-16 pt-12 md:min-h-[590px] md:grid-cols-[0.88fr_1.12fr] md:gap-8 md:py-16 lg:px-8">
-        <motion.div
-          initial={{ opacity: 0, x: -18 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-        >
+        <HeroEntrance>
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-[15px] text-muted-foreground">
             <span className="rounded-full bg-primary px-2 py-0.5 text-[14px] font-semibold text-primary-foreground">
               New
@@ -516,7 +184,7 @@ export default function HomePage() {
               </p>
             </div>
           </div>
-        </motion.div>
+        </HeroEntrance>
 
         <DashboardPreview />
       </section>
@@ -581,9 +249,7 @@ export default function HomePage() {
                     >
                       <Icon
                         className={`h-4 w-4 ${
-                          dark
-                            ? "text-primary-foreground"
-                            : "text-primary"
+                          dark ? "text-primary-foreground" : "text-primary"
                         }`}
                       />
                     </span>
@@ -639,7 +305,9 @@ export default function HomePage() {
               <span
                 key={filter}
                 className={`rounded-full border border-border px-2 py-1.5 text-[14px] ${
-                  filter.includes("Low") ? "text-brand-accent" : "text-muted-foreground"
+                  filter.includes("Low")
+                    ? "text-brand-accent"
+                    : "text-muted-foreground"
                 }`}
               >
                 {filter}
@@ -714,7 +382,12 @@ export default function HomePage() {
               {[
                 ["AY", "Amina Yusuf", "Cashier · Till #2", "On shift · 6h 12m"],
                 ["DO", "Daniel Okafor", "Stock · Backstore", "On break"],
-                ["GL", "Grace Lee", "Cashier · Till #1", "3 voids · needs review"],
+                [
+                  "GL",
+                  "Grace Lee",
+                  "Cashier · Till #1",
+                  "3 voids · needs review",
+                ],
               ].map(([initials, name, role, status], index) => (
                 <div
                   key={name}
@@ -805,7 +478,8 @@ export default function HomePage() {
               Simple pricing
             </p>
             <p className="mt-2 text-2xl font-bold tracking-tight">
-              ₦7,500 <span className="text-[17px] font-semibold">/ shop / mo</span>
+              ₦7,500{" "}
+              <span className="text-[17px] font-semibold">/ shop / mo</span>
             </p>
             <p className="mt-1 text-[14px] leading-4 text-muted-foreground">
               Unlimited products · 5 staff · 1 branch. Cancel anytime.
@@ -852,7 +526,9 @@ export default function HomePage() {
             </p>
           </div>
           <div>
-            <p className="mb-3 text-[14px] font-semibold text-primary-foreground/60">Product</p>
+            <p className="mb-3 text-[14px] font-semibold text-primary-foreground/60">
+              Product
+            </p>
             <div className="space-y-2 text-[14px]">
               <a className="block hover:text-brand-accent" href="#features">
                 Inventory &amp; CRUD
@@ -866,7 +542,9 @@ export default function HomePage() {
             </div>
           </div>
           <div>
-            <p className="mb-3 text-[14px] font-semibold text-primary-foreground/60">Company</p>
+            <p className="mb-3 text-[14px] font-semibold text-primary-foreground/60">
+              Company
+            </p>
             <div className="space-y-2 text-[14px]">
               <a className="block hover:text-brand-accent" href="#pricing">
                 Pricing
