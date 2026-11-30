@@ -15,8 +15,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Nextjs 16 boilerplate with user management and dashboard",
-  description: "Nextjs 16 boilerplate with user management and dashboard",
+  title: "Jagiwa | Run your shop with confidence",
+  description:
+    "Manage shop inventory, sales analytics and staff security from one Jagiwa dashboard.",
 };
 
 export default function RootLayout({

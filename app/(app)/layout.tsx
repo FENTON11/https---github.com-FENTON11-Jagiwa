@@ -1,18 +1,22 @@
-import { AppNav } from "@/components/nav/Navbar";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import DashboardSidebar from "@/components/nav/DashboardSidebar";
+import Navbar from "@/components/nav/DashboardTopnav";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { cookies } from "next/headers";
 
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const session = await auth.api.getSession({ headers: await headers() });
-
+  const cookieStore = await cookies();
+  const defaultOpen = cookieStore.get("sidebar_state")?.value === "true";
   return (
-    <>
-      <AppNav session={session} />
-      <main>{children}</main>
-    </>
+    <SidebarProvider defaultOpen={defaultOpen}>
+      <DashboardSidebar />
+      <main className="w-full">
+        <Navbar />
+        <div className="px-4">{children}</div>
+      </main>
+    </SidebarProvider>
   );
 }
