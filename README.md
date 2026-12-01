@@ -20,6 +20,8 @@ A modern, production-ready authentication nexjs boileblate with multi-provider l
 
 - Session Management - Secure JWT-based sessions
 
+- Account onboarding - Choose a personal or gamer account, or create an organization with Better Auth
+
 - Protected Routes - Middleware-based route protection
 
 ### 🎨 Dashboard
@@ -29,6 +31,8 @@ A modern, production-ready authentication nexjs boileblate with multi-provider l
 - Real-time Analytics - User activity and login statistics
 
 - Role-based Access - Admin/user permission system
+
+- Account types - Jagiwa account types are stored separately from Better Auth system roles
 
 - Activity Logs - Track authentication events
 

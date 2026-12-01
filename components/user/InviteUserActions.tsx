@@ -2,62 +2,72 @@
 
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { inviteUser } from "@/lib/actions/auth";
-import { invitationRoles } from "@/lib/roles";
-import { UserRole } from "@/typing";
+import { assignableOrganizationRoles } from "@/lib/roles";
+import { AccountType } from "@/typing";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-const roleLabels: Record<UserRole, string> = {
-  [UserRole.SHOP_ATTENDANT]: "Shop attendant",
-  [UserRole.SECURITY]: "Security",
-  [UserRole.MANAGER]: "Manager",
-  [UserRole.OWNER]: "Owner",
-  [UserRole.GAMER]: "Gamer",
-  [UserRole.ADMIN]: "Admin",
-  [UserRole.SUPER_ADMIN]: "Super admin",
-  [UserRole.UNKNOWN]: "Unknown",
-  [UserRole.USER]: "User",
+const accountTypeLabels: Record<AccountType, string> = {
+  [AccountType.SHOP_ATTENDANT]: "Shop attendant",
+  [AccountType.SECURITY]: "Security",
+  [AccountType.FARM_SUPERVISOR]: "Farm supervisor",
+  [AccountType.MANAGER]: "Manager",
+  [AccountType.OWNER]: "Owner",
+  [AccountType.GAMER]: "Gamer",
+  [AccountType.ADMIN]: "Admin",
+  [AccountType.SUPER_ADMIN]: "Super admin",
+  [AccountType.UNKNOWN]: "Unknown",
+  [AccountType.USER]: "User",
 };
 
 export function InviteUserActions({
   userId,
   email,
+  isOrganizationMember,
 }: {
   userId: string;
   email: string;
+  isOrganizationMember: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [pendingRole, setPendingRole] = useState<UserRole | null>(null);
+  const [pendingAccountType, setPendingAccountType] =
+    useState<AccountType | null>(null);
 
-  const invite = (role: UserRole) => {
-    setPendingRole(role);
+  const invite = (accountType: AccountType) => {
+    setPendingAccountType(accountType);
     startTransition(async () => {
       try {
-        await inviteUser(userId, role);
-        toast.success(`${email} invited as ${roleLabels[role]}.`);
+        await inviteUser(userId, accountType);
+        toast.success(
+          isOrganizationMember
+            ? `${email}'s organization role is now ${accountTypeLabels[accountType]}.`
+            : `${email} added as ${accountTypeLabels[accountType]}.`,
+        );
         router.refresh();
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Invite failed.");
       } finally {
-        setPendingRole(null);
+        setPendingAccountType(null);
       }
     });
   };
 
-  return invitationRoles.map((role) => (
+  return assignableOrganizationRoles.map((accountType) => (
     <DropdownMenuItem
-      key={role}
+      key={accountType}
       disabled={isPending}
       onSelect={(event) => {
         event.preventDefault();
-        invite(role);
+        invite(accountType);
       }}
     >
-      {isPending && pendingRole === role
-        ? `Inviting as ${roleLabels[role]}...`
-        : `Invite as ${roleLabels[role]}`}
+      {isPending && pendingAccountType === accountType
+        ? `Updating to ${accountTypeLabels[accountType]}...`
+        : isOrganizationMember
+          ? `Change role to ${accountTypeLabels[accountType]}`
+          : `Add as ${accountTypeLabels[accountType]}`}
     </DropdownMenuItem>
   ));
 }

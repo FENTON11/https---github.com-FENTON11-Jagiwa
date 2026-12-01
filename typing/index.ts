@@ -7,15 +7,25 @@ export interface User {
   image?: string | null;
   createdAt: Date;
   updatedAt: Date;
-  role: UserRole;
+  role: AuthRole;
+  accountType: AccountType;
+  organizationRole?: AccountType;
+  isOrganizationMember?: boolean;
+  canInviteToOrganization?: boolean;
   banned: boolean | null;
   banReason?: string | null;
   banExpires?: Date | null;
 }
 
-export enum UserRole {
+export enum AuthRole {
+  USER = "user",
+  ADMIN = "admin",
+}
+
+export enum AccountType {
   SHOP_ATTENDANT = "shop_attendant",
   SECURITY = "security",
+  FARM_SUPERVISOR = "farm_supervisor",
   MANAGER = "manager",
   OWNER = "owner",
   GAMER = "gamer",
@@ -25,7 +35,7 @@ export enum UserRole {
   UNKNOWN = "unknown",
 }
 
-export type UserRoleType = UserRole;
+export type AccountTypeValue = AccountType;
 
 // Optional: Type for user without sensitive/optional fields
 export type SafeUser = Omit<User, "banReason" | "banExpires">;

@@ -1,11 +1,10 @@
-import { requireUserRoles } from "@/lib/auth/access";
-import { dashboardRoles } from "@/lib/roles";
+import { requireDashboardAccess } from "@/lib/auth/access";
 
 export default async function DashboardLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  await requireUserRoles(dashboardRoles);
+  await requireDashboardAccess();
   return children;
 }

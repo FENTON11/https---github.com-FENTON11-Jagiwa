@@ -1,49 +1,83 @@
-import { UserRole } from "@/typing";
+import { AccountType } from "@/typing";
 
-export const dashboardRoles: UserRole[] = [
-  UserRole.ADMIN,
-  UserRole.MANAGER,
-  UserRole.OWNER,
-  UserRole.SUPER_ADMIN,
+export const dashboardAccountTypes: AccountType[] = [
+  AccountType.ADMIN,
+  AccountType.MANAGER,
+  AccountType.OWNER,
+  AccountType.SUPER_ADMIN,
 ];
 
-export const invitationRoles: UserRole[] = [
-  UserRole.SHOP_ATTENDANT,
-  UserRole.GAMER,
-  UserRole.SECURITY,
-];
+export const invitationAccountTypes = [
+  AccountType.SHOP_ATTENDANT,
+  AccountType.GAMER,
+  AccountType.SECURITY,
+  AccountType.FARM_SUPERVISOR,
+] as const;
 
-export function normalizeUserRole(role: unknown): UserRole {
-  if (
-    typeof role === "string" &&
-    Object.values(UserRole).includes(role as UserRole)
-  ) {
-    return role as UserRole;
-  }
+export const assignableOrganizationRoles = [
+  ...invitationAccountTypes,
+  AccountType.MANAGER,
+] as const;
+export type AssignableOrganizationRole =
+  (typeof assignableOrganizationRoles)[number];
 
-  return UserRole.UNKNOWN;
+export function isAssignableOrganizationRole(
+  value: unknown,
+): value is AssignableOrganizationRole {
+  return assignableOrganizationRoles.some((role) => role === value);
 }
 
-export function isPendingUserRole(role: unknown): boolean {
-  const normalizedRole = normalizeUserRole(role);
+export const dashboardOrganizationRoles: AccountType[] = [
+  AccountType.OWNER,
+  AccountType.MANAGER,
+];
+
+export function normalizeAccountType(
+  accountType: unknown,
+  legacyRole?: unknown,
+): AccountType {
+  if (
+    typeof accountType === "string" &&
+    Object.values(AccountType).includes(accountType as AccountType)
+  ) {
+    return accountType as AccountType;
+  }
+
+  if (
+    typeof legacyRole === "string" &&
+    Object.values(AccountType).includes(legacyRole as AccountType)
+  ) {
+    return legacyRole as AccountType;
+  }
+
+  return AccountType.UNKNOWN;
+}
+
+export function isPendingAccountType(accountType: unknown): boolean {
+  const normalizedRole = normalizeAccountType(accountType);
   return (
-    normalizedRole === UserRole.UNKNOWN || normalizedRole === UserRole.USER
+    normalizedRole === AccountType.UNKNOWN ||
+    normalizedRole === AccountType.USER
   );
 }
 
-export function getRoleHomePath(role: unknown): string {
-  switch (normalizeUserRole(role)) {
-    case UserRole.ADMIN:
-    case UserRole.MANAGER:
-    case UserRole.OWNER:
-    case UserRole.SUPER_ADMIN:
+export function getAccountTypeHomePath(accountType: unknown): string {
+  switch (normalizeAccountType(accountType)) {
+    case AccountType.ADMIN:
+    case AccountType.MANAGER:
+    case AccountType.OWNER:
+    case AccountType.SUPER_ADMIN:
       return "/dashboard";
-    case UserRole.SHOP_ATTENDANT:
+    case AccountType.SHOP_ATTENDANT:
       return "/shop";
-    case UserRole.GAMER:
+    case AccountType.GAMER:
       return "/gaming";
-    case UserRole.SECURITY:
+    case AccountType.SECURITY:
       return "/security";
+    case AccountType.FARM_SUPERVISOR:
+      return "/farm";
+    case AccountType.UNKNOWN:
+      return "/account-selection";
     default:
       return "/waiting-room";
   }

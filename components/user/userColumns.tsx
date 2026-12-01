@@ -25,10 +25,12 @@ import {
   XCircle,
   Gamepad2,
   Store,
+  Sprout,
 } from "lucide-react";
 import Link from "next/link";
-import { User as UserType, UserRole } from "@/typing";
+import { AccountType, AuthRole, User as UserType } from "@/typing";
 import { InviteUserActions } from "@/components/user/InviteUserActions";
+import { normalizeAccountType } from "@/lib/roles";
 
 const isBanned = (user: UserType): boolean => {
   if (!user.banned) return false;
@@ -44,80 +46,87 @@ const getUserDisplayName = (user: UserType): string => {
 
 // User Badge Component
 export function UserBadge({ user }: { user: UserType }) {
-  const getRoleConfig = (role: UserRole) => {
-    const configs: Record<UserRole, {
+  const getAccountTypeConfig = (accountType: AccountType) => {
+    const configs: Record<AccountType, {
       icon: typeof User;
       bgColor: string;
       textColor: string;
       borderColor: string;
       label: string;
     }> = {
-      [UserRole.SHOP_ATTENDANT]: {
+      [AccountType.SHOP_ATTENDANT]: {
         icon: Store,
         bgColor: "bg-green-500/10",
         textColor: "text-green-700",
         borderColor: "border-green-200",
         label: "Shop attendant",
       },
-      [UserRole.SECURITY]: {
+      [AccountType.SECURITY]: {
         icon: Shield,
         bgColor: "bg-blue-500/10",
         textColor: "text-blue-700",
         borderColor: "border-blue-200",
         label: "Security",
       },
-      [UserRole.MANAGER]: {
+      [AccountType.FARM_SUPERVISOR]: {
+        icon: Sprout,
+        bgColor: "bg-lime-500/10",
+        textColor: "text-lime-700",
+        borderColor: "border-lime-200",
+        label: "Farm supervisor",
+      },
+      [AccountType.MANAGER]: {
         icon: Shield,
         bgColor: "bg-indigo-500/10",
         textColor: "text-indigo-700",
         borderColor: "border-indigo-200",
         label: "Manager",
       },
-      [UserRole.OWNER]: {
+      [AccountType.OWNER]: {
         icon: ShieldCheck,
         bgColor: "bg-purple-500/10",
         textColor: "text-purple-700",
         borderColor: "border-purple-200",
         label: "Owner",
       },
-      [UserRole.GAMER]: {
+      [AccountType.GAMER]: {
         icon: Gamepad2,
         bgColor: "bg-orange-500/10",
         textColor: "text-orange-700",
         borderColor: "border-orange-200",
         label: "Gamer",
       },
-      [UserRole.ADMIN]: {
+      [AccountType.ADMIN]: {
         icon: ShieldAlert,
         bgColor: "bg-red-500/10",
         textColor: "text-red-700",
         borderColor: "border-red-200",
         label: "Admin",
       },
-      [UserRole.SUPER_ADMIN]: {
+      [AccountType.SUPER_ADMIN]: {
         icon: ShieldCheck,
         bgColor: "bg-purple-500/10",
         textColor: "text-purple-700",
         borderColor: "border-purple-200",
         label: "Super Admin",
       },
-      [UserRole.USER]: {
+      [AccountType.USER]: {
         icon: User,
         bgColor: "bg-gray-500/10",
         textColor: "text-gray-700",
         borderColor: "border-gray-200",
-        label: "Waiting",
+        label: "User",
       },
-      [UserRole.UNKNOWN]: {
+      [AccountType.UNKNOWN]: {
         icon: Clock3,
         bgColor: "bg-yellow-500/10",
         textColor: "text-yellow-700",
         borderColor: "border-yellow-200",
-        label: "Waiting",
+        label: "Not selected",
       },
     };
 
-    return configs[role];
+    return configs[accountType];
   };
 
   const getStatusConfig = (user: UserType) => {
@@ -150,24 +159,27 @@ export function UserBadge({ user }: { user: UserType }) {
     };
   };
 
-  const roleConfig = getRoleConfig(user.role);
+  const accountTypeConfig = getAccountTypeConfig(
+    user.organizationRole ??
+      normalizeAccountType(user.accountType, user.role),
+  );
   const statusConfig = getStatusConfig(user);
-  const RoleIcon = roleConfig.icon;
+  const AccountTypeIcon = accountTypeConfig.icon;
   const StatusIcon = statusConfig.icon;
 
   return (
     <div className="flex flex-wrap gap-2">
-      {/* Role Badge */}
+      {/* Account type badge */}
       <div
         className={cn(
           "inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium border",
-          roleConfig.bgColor,
-          roleConfig.textColor,
-          roleConfig.borderColor
+          accountTypeConfig.bgColor,
+          accountTypeConfig.textColor,
+          accountTypeConfig.borderColor
         )}
       >
-        <RoleIcon className="h-3 w-3" />
-        <span>{roleConfig.label}</span>
+        <AccountTypeIcon className="h-3 w-3" />
+        <span>{accountTypeConfig.label}</span>
       </div>
 
       {/* Status Badge */}
@@ -270,8 +282,8 @@ export const columns: ColumnDef<UserType>[] = [
     },
   },
   {
-    accessorKey: "role",
-    header: "Role",
+    accessorKey: "organizationRole",
+    header: "Organization role",
     cell: ({ row }) => {
       const user = row.original;
       return <UserBadge user={user} />;
@@ -389,12 +401,22 @@ export const columns: ColumnDef<UserType>[] = [
                 Unban User
               </DropdownMenuItem>
             )}
-            {(user.role === UserRole.UNKNOWN ||
-              user.role === UserRole.USER) && (
+            {user.canInviteToOrganization &&
+              user.role !== AuthRole.ADMIN &&
+              user.accountType !== AccountType.ADMIN &&
+              user.accountType !== AccountType.SUPER_ADMIN && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel>Invite to Jagiwa</DropdownMenuLabel>
-                <InviteUserActions userId={user.id} email={user.email} />
+                <DropdownMenuLabel>
+                  {user.isOrganizationMember
+                    ? "Organization role"
+                    : "Add to organization"}
+                </DropdownMenuLabel>
+                <InviteUserActions
+                  userId={user.id}
+                  email={user.email}
+                  isOrganizationMember={Boolean(user.isOrganizationMember)}
+                />
               </>
             )}
           </DropdownMenuContent>
@@ -407,13 +429,14 @@ export const columns: ColumnDef<UserType>[] = [
 // Optional: Filter components for the table
 export const roleFilterOptions = [
   { label: "All Roles", value: "all" },
-  { label: "Owner", value: UserRole.OWNER },
-  { label: "Manager", value: UserRole.MANAGER },
-  { label: "Admin", value: UserRole.ADMIN },
-  { label: "Shop attendant", value: UserRole.SHOP_ATTENDANT },
-  { label: "Security", value: UserRole.SECURITY },
-  { label: "Gamer", value: UserRole.GAMER },
-  { label: "Waiting", value: UserRole.UNKNOWN },
+  { label: "Owner", value: AccountType.OWNER },
+  { label: "Manager", value: AccountType.MANAGER },
+  { label: "Admin", value: AccountType.ADMIN },
+  { label: "Shop attendant", value: AccountType.SHOP_ATTENDANT },
+  { label: "Security", value: AccountType.SECURITY },
+  { label: "Gamer", value: AccountType.GAMER },
+  { label: "User", value: AccountType.USER },
+  { label: "Waiting", value: AccountType.UNKNOWN },
 ];
 
 export const statusFilterOptions = [

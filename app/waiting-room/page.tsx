@@ -1,6 +1,5 @@
 import { WaitingRoomMotion } from "@/components/auth/WaitingRoomMotion";
-import { getCurrentSession } from "@/lib/auth/access";
-import { getRoleHomePath, isPendingUserRole } from "@/lib/roles";
+import { getCurrentSession, getWorkspaceHomePath } from "@/lib/auth/access";
 import { redirect } from "next/navigation";
 
 export default async function WaitingRoomPage() {
@@ -10,8 +9,9 @@ export default async function WaitingRoomPage() {
     redirect("/sign-in");
   }
 
-  if (!isPendingUserRole(session.user.role)) {
-    redirect(getRoleHomePath(session.user.role));
+  const homePath = await getWorkspaceHomePath();
+  if (homePath !== "/waiting-room") {
+    redirect(homePath);
   }
 
   return (
