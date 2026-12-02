@@ -1,7 +1,10 @@
 "use server";
 
 import { auth } from "@/lib/auth";
-import { getCurrentSession } from "@/lib/auth/access";
+import {
+  getActiveOrganizationContext,
+  getCurrentSession,
+} from "@/lib/auth/access";
 import { getAccountTypeHomePath, normalizeAccountType } from "@/lib/roles";
 import { AccountType, AuthRole } from "@/typing";
 import { headers } from "next/headers";
@@ -38,8 +41,18 @@ export async function createOrganizationForCurrentUser(name: string) {
   if (!session) {
     throw new Error("Sign in to create an organization.");
   }
-  if (normalizeAccountType(session.user.accountType) !== AccountType.UNKNOWN) {
+  const accountType = normalizeAccountType(session.user.accountType);
+  if (
+    accountType !== AccountType.UNKNOWN &&
+    accountType !== AccountType.OWNER
+  ) {
     throw new Error("Your account type has already been selected.");
+  }
+  if (accountType === AccountType.OWNER) {
+    const organizationContext = await getActiveOrganizationContext(session);
+    if (organizationContext?.role !== AccountType.OWNER) {
+      throw new Error("Only an organization owner can create another organization.");
+    }
   }
 
   const slugBase =

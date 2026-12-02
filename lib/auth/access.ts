@@ -184,6 +184,9 @@ export async function requireOrganizationRoles(
         : "/waiting-room",
     );
   }
+  if (dashboardOrganizationRoles.includes(organizationContext.role)) {
+    return session;
+  }
   if (!allowedRoles.includes(organizationContext.role)) {
     redirect(getAccountTypeHomePath(organizationContext.role));
   }
