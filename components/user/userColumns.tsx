@@ -47,13 +47,16 @@ const getUserDisplayName = (user: UserType): string => {
 // User Badge Component
 export function UserBadge({ user }: { user: UserType }) {
   const getAccountTypeConfig = (accountType: AccountType) => {
-    const configs: Record<AccountType, {
-      icon: typeof User;
-      bgColor: string;
-      textColor: string;
-      borderColor: string;
-      label: string;
-    }> = {
+    const configs: Record<
+      AccountType,
+      {
+        icon: typeof User;
+        bgColor: string;
+        textColor: string;
+        borderColor: string;
+        label: string;
+      }
+    > = {
       [AccountType.SHOP_ATTENDANT]: {
         icon: Store,
         bgColor: "bg-green-500/10",
@@ -160,8 +163,7 @@ export function UserBadge({ user }: { user: UserType }) {
   };
 
   const accountTypeConfig = getAccountTypeConfig(
-    user.organizationRole ??
-      normalizeAccountType(user.accountType, user.role),
+    user.organizationRole ?? normalizeAccountType(user.accountType, user.role),
   );
   const statusConfig = getStatusConfig(user);
   const AccountTypeIcon = accountTypeConfig.icon;
@@ -175,7 +177,7 @@ export function UserBadge({ user }: { user: UserType }) {
           "inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium border",
           accountTypeConfig.bgColor,
           accountTypeConfig.textColor,
-          accountTypeConfig.borderColor
+          accountTypeConfig.borderColor,
         )}
       >
         <AccountTypeIcon className="h-3 w-3" />
@@ -188,7 +190,7 @@ export function UserBadge({ user }: { user: UserType }) {
           "inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium border",
           statusConfig.bgColor,
           statusConfig.textColor,
-          statusConfig.borderColor
+          statusConfig.borderColor,
         )}
       >
         <StatusIcon className="h-3 w-3" />
@@ -359,6 +361,7 @@ export const columns: ColumnDef<UserType>[] = [
 
   {
     id: "actions",
+    header: "Actions",
     cell: ({ row }) => {
       const user = row.original;
 
@@ -403,30 +406,6 @@ export const columns: ColumnDef<UserType>[] = [
             )}
           </DropdownMenuContent>
         </DropdownMenu>
-      );
-    },
-  },
-  {
-    id: "organizationAccess",
-    header: "Organization access",
-    cell: ({ row }) => {
-      const user = row.original;
-      if (
-        !user.canInviteToOrganization ||
-        user.role === AuthRole.ADMIN ||
-        user.accountType === AccountType.ADMIN ||
-        user.accountType === AccountType.SUPER_ADMIN
-      ) {
-        return <span className="text-muted-foreground">—</span>;
-      }
-
-      return (
-        <InviteUserActions
-          userId={user.id}
-          email={user.email}
-          isOrganizationMember={Boolean(user.isOrganizationMember)}
-          organizationRole={user.organizationRole}
-        />
       );
     },
   },

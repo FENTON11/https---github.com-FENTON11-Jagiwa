@@ -78,15 +78,7 @@ export async function listAllUsers(): Promise<User[]> {
   return users
     .filter((user) => {
       const userData = user as typeof user & Partial<User>;
-      const accountType = normalizeAccountType(
-        userData.accountType,
-        userData.role,
-      );
-      return (
-        userData.role !== AuthRole.ADMIN &&
-        accountType !== AccountType.ADMIN &&
-        accountType !== AccountType.SUPER_ADMIN
-      );
+      return userData.id !== session.user.id;
     })
     .map((user) => {
       const userData = user as typeof user & Partial<User>;
@@ -98,12 +90,8 @@ export async function listAllUsers(): Promise<User[]> {
         image: user.image,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
-        role:
-          userData.role === AuthRole.ADMIN ? AuthRole.ADMIN : AuthRole.USER,
-        accountType: normalizeAccountType(
-          userData.accountType,
-          userData.role,
-        ),
+        role: userData.role === AuthRole.ADMIN ? AuthRole.ADMIN : AuthRole.USER,
+        accountType: normalizeAccountType(userData.accountType, userData.role),
         organizationRole: organizationRoles.get(user.id),
         isOrganizationMember: organizationRoles.has(user.id),
         canInviteToOrganization: Boolean(organizationContext),
@@ -145,7 +133,9 @@ export async function inviteUser(userId: string, accountType: AccountType) {
     targetAccountType === AccountType.ADMIN ||
     targetAccountType === AccountType.SUPER_ADMIN
   ) {
-    throw new Error("System administrators cannot be added to an organization.");
+    throw new Error(
+      "System administrators cannot be added to an organization.",
+    );
   }
 
   const member = organizationContext.organization.members.find(
