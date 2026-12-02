@@ -1,163 +1,117 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Gamepad2,
-  Home,
-  Shield,
-  Sprout,
+  LayoutDashboard,
+  PanelLeft,
+  ShieldCheck,
+  ShoppingBag,
   Store,
-  Users,
-  UserRoundPlus,
-  User2,
-  ChevronUp,
-  type LucideIcon,
+  X,
 } from "lucide-react";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarSeparator,
-} from "../ui/sidebar";
-import Link from "next/link";
-import Image from "next/image";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
-import { getActiveOrganizationContext, getCurrentSession } from "@/lib/auth/access";
-import { AccountType, AuthRole } from "@/typing";
-import { OrganizationSwitcher } from "@/components/nav/OrganizationSwitcher";
+import { useIsMobile } from "@/hooks/use-mobile";
 
-type SidebarNavItem = {
-  title: string;
-  url: string;
-  icon: LucideIcon;
-};
-
-const systemItems: SidebarNavItem[] = [
-  { title: "Dashboard", url: "/dashboard", icon: Home },
-  { title: "Users", url: "/dashboard/users", icon: Users },
-  { title: "Invite users", url: "/dashboard/users/invites", icon: UserRoundPlus },
+const linkGroups = [
+  {
+    title: "Workspace",
+    links: [{ name: "Dashboard", href: "/dashboard", icon: LayoutDashboard }],
+  },
+  {
+    title: "Services",
+    links: [
+      { name: "Shop", href: "/shop", icon: ShoppingBag },
+      { name: "Gaming", href: "/gaming", icon: Gamepad2 },
+      { name: "Security", href: "/security", icon: ShieldCheck },
+    ],
+  },
 ];
 
-const organizationItems: Partial<Record<AccountType, SidebarNavItem[]>> = {
-  [AccountType.OWNER]: [
-    { title: "Dashboard", url: "/dashboard", icon: Home },
-    { title: "Organization users", url: "/dashboard/users", icon: Users },
-    { title: "Invite users", url: "/dashboard/users/invites", icon: UserRoundPlus },
-  ],
-  [AccountType.MANAGER]: [
-    { title: "Dashboard", url: "/dashboard", icon: Home },
-    { title: "Organization users", url: "/dashboard/users", icon: Users },
-    { title: "Invite users", url: "/dashboard/users/invites", icon: UserRoundPlus },
-  ],
-  [AccountType.SHOP_ATTENDANT]: [
-    { title: "Shop", url: "/shop", icon: Store },
-  ],
-  [AccountType.GAMER]: [
-    { title: "Gaming", url: "/gaming", icon: Gamepad2 },
-  ],
-  [AccountType.SECURITY]: [
-    { title: "Security", url: "/security", icon: Shield },
-  ],
-  [AccountType.FARM_SUPERVISOR]: [
-    { title: "Farm supervision", url: "/farm", icon: Sprout },
-  ],
-};
+const SideBar = () => {
+  const pathname = usePathname();
+  const isMobile = useIsMobile();
+  const [activeMenu, setActiveMenu] = useState(true);
+  const menuVisible = !isMobile || activeMenu;
 
-export default async function DashboardSidebar() {
-  const session = await getCurrentSession();
-  const isSystemAdmin = session?.user.role === AuthRole.ADMIN;
-  const organizationContext =
-    session && !isSystemAdmin
-      ? await getActiveOrganizationContext(session)
-      : null;
-  const items = isSystemAdmin
-    ? systemItems
-    : organizationContext
-      ? organizationItems[organizationContext.role] ?? []
-      : [];
-  const userName = session?.user.name || session?.user.email || "Account";
+  const handleCloseSideBar = () => {
+    if (isMobile) {
+      setActiveMenu(false);
+    }
+  };
+
+  if (!menuVisible) {
+    return (
+      <button
+        type="button"
+        onClick={() => setActiveMenu(true)}
+        aria-label="Open navigation menu"
+        title="Open navigation menu"
+        className="fixed left-3 top-3 z-50 rounded-md p-2 text-foreground hover:bg-accent md:hidden"
+      >
+        <PanelLeft aria-hidden="true" className="size-5" />
+      </button>
+    );
+  }
 
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader className="py-4">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild>
-              <Link href="/workspace">
-                <Image
-                  src="/vexacode.png"
-                  alt="logo"
-                  width={40}
-                  height={40}
-                  className="rounded-full object-cover"
-                />
-                <span>Jagiwa</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-        {organizationContext &&
-          organizationContext.organizations.length > 1 && (
-            <div className="px-2 pt-2">
-              <OrganizationSwitcher
-                organizations={organizationContext.organizations}
-                activeOrganizationId={organizationContext.organizationId}
-              />
-            </div>
-          )}
-      </SidebarHeader>
-      <SidebarSeparator />
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>
-            {isSystemAdmin
-              ? "System administration"
-              : organizationContext?.organization.name ?? "Workspace"}
-          </SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {items.map((item) => (
-                <SidebarMenuItem key={item.url}>
-                  <SidebarMenuButton asChild>
-                    <Link href={item.url}>
-                      <item.icon />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
-      <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <SidebarMenuButton>
-                  <User2 />
-                  <span className="truncate">{userName}</span>
-                  <ChevronUp className="ml-auto" />
-                </SidebarMenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem>Account</DropdownMenuItem>
-                <DropdownMenuItem>Settings</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
-    </Sidebar>
+    <aside className="ml-3 h-screen overflow-auto pb-10 md:overflow-hidden md:hover:overflow-auto">
+      <div className="flex items-center justify-between">
+        <Link
+          href="/"
+          onClick={handleCloseSideBar}
+          className="ml-3 mt-4 flex items-center gap-3 text-xl font-extrabold tracking-tight text-slate-900 dark:text-white"
+        >
+          <Store aria-hidden="true" className="size-6" />
+          <span>JAGIWA</span>
+        </Link>
+        <button
+          type="button"
+          onClick={handleCloseSideBar}
+          aria-label="Close navigation menu"
+          title="Close navigation menu"
+          className="mt-4 rounded-full p-3 text-foreground hover:bg-accent md:hidden"
+        >
+          <X aria-hidden="true" className="size-5" />
+        </button>
+      </div>
+
+      <nav aria-label="Main navigation" className="mt-10">
+        {linkGroups.map((group) => (
+          <div key={group.title}>
+            <p className="m-3 mt-4 text-xs font-medium uppercase text-muted-foreground">
+              {group.title}
+            </p>
+            {group.links.map((link) => {
+              const isActive =
+                pathname !== null &&
+                (pathname === link.href ||
+                  pathname.startsWith(`${link.href}/`));
+              const Icon = link.icon;
+
+              return (
+                <Link
+                  href={link.href}
+                  key={link.href}
+                  onClick={handleCloseSideBar}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`m-2 flex items-center gap-5 rounded-lg px-4 py-3 text-sm transition-colors ${
+                    isActive
+                      ? "bg-primary text-primary-foreground"
+                      : "text-foreground hover:bg-accent hover:text-accent-foreground"
+                  }`}
+                >
+                  <Icon aria-hidden="true" className="size-5 shrink-0" />
+                  <span className="capitalize">{link.name}</span>
+                </Link>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+    </aside>
   );
-}
+};
+
+export default SideBar;
