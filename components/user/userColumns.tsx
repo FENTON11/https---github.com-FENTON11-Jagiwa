@@ -401,26 +401,32 @@ export const columns: ColumnDef<UserType>[] = [
                 Unban User
               </DropdownMenuItem>
             )}
-            {user.canInviteToOrganization &&
-              user.role !== AuthRole.ADMIN &&
-              user.accountType !== AccountType.ADMIN &&
-              user.accountType !== AccountType.SUPER_ADMIN && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>
-                  {user.isOrganizationMember
-                    ? "Organization role"
-                    : "Add to organization"}
-                </DropdownMenuLabel>
-                <InviteUserActions
-                  userId={user.id}
-                  email={user.email}
-                  isOrganizationMember={Boolean(user.isOrganizationMember)}
-                />
-              </>
-            )}
           </DropdownMenuContent>
         </DropdownMenu>
+      );
+    },
+  },
+  {
+    id: "organizationAccess",
+    header: "Organization access",
+    cell: ({ row }) => {
+      const user = row.original;
+      if (
+        !user.canInviteToOrganization ||
+        user.role === AuthRole.ADMIN ||
+        user.accountType === AccountType.ADMIN ||
+        user.accountType === AccountType.SUPER_ADMIN
+      ) {
+        return <span className="text-muted-foreground">—</span>;
+      }
+
+      return (
+        <InviteUserActions
+          userId={user.id}
+          email={user.email}
+          isOrganizationMember={Boolean(user.isOrganizationMember)}
+          organizationRole={user.organizationRole}
+        />
       );
     },
   },

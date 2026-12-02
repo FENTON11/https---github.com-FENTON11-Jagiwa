@@ -51,11 +51,19 @@ export async function createOrganizationForCurrentUser(name: string) {
       .replace(/^-|-$/g, "") || "organization";
   const slug = `${slugBase}-${crypto.randomUUID().slice(0, 8)}`;
   const requestHeaders = await headers();
-  await auth.api.createOrganization({
+  const organization = await auth.api.createOrganization({
     body: {
       name: organizationName,
       slug,
     },
+    headers: requestHeaders,
+  });
+  if (!organization) {
+    throw new Error("Unable to create the organization.");
+  }
+
+  await auth.api.setActiveOrganization({
+    body: { organizationId: organization.id },
     headers: requestHeaders,
   });
 

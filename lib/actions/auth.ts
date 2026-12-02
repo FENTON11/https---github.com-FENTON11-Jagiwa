@@ -151,6 +151,10 @@ export async function inviteUser(userId: string, accountType: AccountType) {
   const member = organizationContext.organization.members.find(
     (organizationMember) => organizationMember.userId === userId,
   );
+  if (member && normalizeAccountType(member.role) === AccountType.OWNER) {
+    throw new Error("The organization owner role cannot be reassigned.");
+  }
+
   const requestHeaders = await headers();
   if (member) {
     await auth.api.updateMemberRole({

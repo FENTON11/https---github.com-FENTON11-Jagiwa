@@ -20,17 +20,18 @@ A modern, production-ready authentication nexjs boileblate with multi-provider l
 
 - Session Management - Secure JWT-based sessions
 
-- Account onboarding - Choose a personal or gamer account, or create an organization with Better Auth
+- Account onboarding - The first registered user becomes the system superadmin; other users choose a personal account or create an organization
 
 - Protected Routes - Middleware-based route protection
 
 ### 🎨 Dashboard
 
-- User Management - View, edit, and manage user accounts
+- Organization user management - Add existing users or create accounts with organization-scoped roles
 
 - Real-time Analytics - User activity and login statistics
 
-- Role-based Access - Admin/user permission system
+- Role-based Access - System administrator permissions are separate from organization membership roles
+- Organization workspaces - Organization creators are owners; owners and managers manage members, with navigation tailored to each membership role
 
 - Account types - Jagiwa account types are stored separately from Better Auth system roles
 
@@ -71,7 +72,7 @@ A modern, production-ready authentication nexjs boileblate with multi-provider l
 Create `.env.local` in the root directory:
 
 ```bash
-MONGODB_URI="your MongoDB connection string"
+MONGO_URI="your MongoDB connection string"
 BETTER_AUTH_SECRET="your-32-character-long-secret-key-change-this-in-production"
 BETTER_AUTH_URL="http://localhost:3000"
 BETTER_GOOGLE_ID="your-google-client-id.apps"

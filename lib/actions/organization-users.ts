@@ -35,8 +35,9 @@ export async function createOrganizationUser(
   }
 
   const context = await auth.$context;
+  const email = parsedInput.data.email.trim().toLowerCase();
   const existingUser = await context.internalAdapter.findUserByEmail(
-    parsedInput.data.email,
+    email,
   );
   if (existingUser) {
     throw new Error("An account already uses this email. Add that user instead.");
@@ -44,7 +45,7 @@ export async function createOrganizationUser(
 
   const password = await context.password.hash(parsedInput.data.password);
   const user = await context.internalAdapter.createUser({
-    email: parsedInput.data.email.toLowerCase(),
+    email,
     emailVerified: false,
     name: parsedInput.data.name,
     role: AuthRole.USER,

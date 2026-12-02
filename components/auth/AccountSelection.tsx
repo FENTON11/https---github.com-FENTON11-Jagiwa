@@ -15,22 +15,24 @@ import {
 } from "@/lib/actions/account";
 import { AccountType } from "@/typing";
 import { Building2, UserRound, Users } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 export function AccountSelection({ name }: { name: string }) {
-  const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [pendingAction, setPendingAction] = useState<
+    "personal" | "organization" | null
+  >(null);
   const [organizationName, setOrganizationName] = useState("");
 
   const chooseAccountType = (accountType: AccountType) => {
+    setPendingAction("personal");
     startTransition(async () => {
       try {
         const result = await selectAccountType(accountType);
-        router.replace(result.redirectTo);
-        router.refresh();
+        window.location.assign(result.redirectTo);
       } catch (error) {
+        setPendingAction(null);
         toast.error(
           error instanceof Error ? error.message : "Unable to update account.",
         );
@@ -40,13 +42,14 @@ export function AccountSelection({ name }: { name: string }) {
 
   const createOrganization = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setPendingAction("organization");
     startTransition(async () => {
       try {
         const result =
           await createOrganizationForCurrentUser(organizationName);
-        router.replace(result.redirectTo);
-        router.refresh();
+        window.location.assign(result.redirectTo);
       } catch (error) {
+        setPendingAction(null);
         toast.error(
           error instanceof Error
             ? error.message
@@ -86,7 +89,7 @@ export function AccountSelection({ name }: { name: string }) {
               disabled={isPending}
               onClick={() => chooseAccountType(AccountType.USER)}
             >
-              Choose personal
+              {pendingAction === "personal" ? "Continuing..." : "Choose personal"}
             </Button>
           </CardContent>
         </Card>
@@ -113,7 +116,9 @@ export function AccountSelection({ name }: { name: string }) {
               />
               <Button className="w-full" type="submit" disabled={isPending}>
                 <Users className="h-4 w-4" />
-                {isPending ? "Creating..." : "Create organization"}
+                {pendingAction === "organization"
+                  ? "Creating..."
+                  : "Create organization"}
               </Button>
             </form>
           </CardContent>

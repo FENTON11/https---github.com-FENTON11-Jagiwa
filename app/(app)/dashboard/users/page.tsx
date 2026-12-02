@@ -27,14 +27,16 @@ const Users = async () => {
     <div className="">
       <div className="mb-8 flex items-center justify-between rounded-md bg-secondary px-4 py-3">
         <div>
-          <h1 className="font-semibold">Organization users</h1>
+          <h1 className="font-semibold">Users</h1>
           <p className="text-sm text-muted-foreground">
-            Add existing users or create accounts for this organization.
+            {organizationContext
+              ? `Browse database users and add them to ${organizationContext.organization.name} with an organization role.`
+              : "Browse all non-system user accounts in the database."}
           </p>
         </div>
         {canCreateUsers && (
           <Button asChild>
-            <Link href="/dashboard/users/new">Add user</Link>
+            <Link href="/dashboard/users/new">Create account</Link>
           </Button>
         )}
       </div>

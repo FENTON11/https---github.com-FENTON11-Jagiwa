@@ -1,12 +1,15 @@
 "use client";
 
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { inviteUser } from "@/lib/actions/auth";
-import { assignableOrganizationRoles } from "@/lib/roles";
+import { Button } from "@/components/ui/button";
+import {
+  assignableOrganizationRoles,
+  isAssignableOrganizationRole,
+} from "@/lib/roles";
 import { AccountType } from "@/typing";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { inviteUser } from "@/lib/actions/auth";
 
 const accountTypeLabels: Record<AccountType, string> = {
   [AccountType.SHOP_ATTENDANT]: "Shop attendant",
@@ -25,18 +28,29 @@ export function InviteUserActions({
   userId,
   email,
   isOrganizationMember,
+  organizationRole,
 }: {
   userId: string;
   email: string;
   isOrganizationMember: boolean;
+  organizationRole?: AccountType;
 }) {
   const router = useRouter();
+  const initialRole = isAssignableOrganizationRole(organizationRole)
+    ? organizationRole
+    : assignableOrganizationRoles[0];
+  const [accountType, setAccountType] = useState(initialRole);
   const [isPending, startTransition] = useTransition();
-  const [pendingAccountType, setPendingAccountType] =
-    useState<AccountType | null>(null);
 
-  const invite = (accountType: AccountType) => {
-    setPendingAccountType(accountType);
+  if (organizationRole === AccountType.OWNER) {
+    return (
+      <span className="text-sm text-muted-foreground">
+        Organization owner
+      </span>
+    );
+  }
+
+  const assignRole = () => {
     startTransition(async () => {
       try {
         await inviteUser(userId, accountType);
@@ -47,27 +61,44 @@ export function InviteUserActions({
         );
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Invite failed.");
-      } finally {
-        setPendingAccountType(null);
+        toast.error(error instanceof Error ? error.message : "Unable to update organization access.");
       }
     });
   };
 
-  return assignableOrganizationRoles.map((accountType) => (
-    <DropdownMenuItem
-      key={accountType}
-      disabled={isPending}
-      onSelect={(event) => {
-        event.preventDefault();
-        invite(accountType);
-      }}
-    >
-      {isPending && pendingAccountType === accountType
-        ? `Updating to ${accountTypeLabels[accountType]}...`
-        : isOrganizationMember
-          ? `Change role to ${accountTypeLabels[accountType]}`
-          : `Add as ${accountTypeLabels[accountType]}`}
-    </DropdownMenuItem>
-  ));
+  return (
+    <div className="flex min-w-56 items-center gap-2">
+      <select
+        aria-label={`Organization role for ${email}`}
+        className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+        value={accountType}
+        disabled={isPending}
+        onChange={(event) => {
+          const nextRole = assignableOrganizationRoles.find(
+            (role) => role === event.target.value,
+          );
+          if (nextRole) {
+            setAccountType(nextRole);
+          }
+        }}
+      >
+        {assignableOrganizationRoles.map((role) => (
+          <option key={role} value={role}>
+            {accountTypeLabels[role]}
+          </option>
+        ))}
+      </select>
+      <Button
+        size="sm"
+        disabled={isPending}
+        onClick={assignRole}
+      >
+        {isPending
+          ? "Saving..."
+          : isOrganizationMember
+            ? "Update"
+            : "Add"}
+      </Button>
+    </div>
+  );
 }
