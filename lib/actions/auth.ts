@@ -78,7 +78,16 @@ export async function listAllUsers(): Promise<User[]> {
   return users
     .filter((user) => {
       const userData = user as typeof user & Partial<User>;
-      return userData.id !== session.user.id;
+      const accountType = normalizeAccountType(
+        userData.accountType,
+        userData.role,
+      );
+      return (
+        userData.id !== session.user.id &&
+        userData.role !== AuthRole.ADMIN &&
+        accountType !== AccountType.ADMIN &&
+        accountType !== AccountType.SUPER_ADMIN
+      );
     })
     .map((user) => {
       const userData = user as typeof user & Partial<User>;

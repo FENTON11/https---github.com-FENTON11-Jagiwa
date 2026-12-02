@@ -5,6 +5,7 @@ import {
   Sprout,
   Store,
   Users,
+  UserRoundPlus,
   User2,
   ChevronUp,
   type LucideIcon,
@@ -43,16 +44,19 @@ type SidebarNavItem = {
 const systemItems: SidebarNavItem[] = [
   { title: "Dashboard", url: "/dashboard", icon: Home },
   { title: "Users", url: "/dashboard/users", icon: Users },
+  { title: "Invite users", url: "/dashboard/users/invites", icon: UserRoundPlus },
 ];
 
 const organizationItems: Partial<Record<AccountType, SidebarNavItem[]>> = {
   [AccountType.OWNER]: [
     { title: "Dashboard", url: "/dashboard", icon: Home },
     { title: "Organization users", url: "/dashboard/users", icon: Users },
+    { title: "Invite users", url: "/dashboard/users/invites", icon: UserRoundPlus },
   ],
   [AccountType.MANAGER]: [
     { title: "Dashboard", url: "/dashboard", icon: Home },
     { title: "Organization users", url: "/dashboard/users", icon: Users },
+    { title: "Invite users", url: "/dashboard/users/invites", icon: UserRoundPlus },
   ],
   [AccountType.SHOP_ATTENDANT]: [
     { title: "Shop", url: "/shop", icon: Store },

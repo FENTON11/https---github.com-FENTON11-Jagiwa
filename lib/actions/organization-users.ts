@@ -1,6 +1,6 @@
 "use server";
 
-import { auth } from "@/lib/auth";
+import { auth, database } from "@/lib/auth";
 import { getActiveOrganizationContext, getCurrentSession } from "@/lib/auth/access";
 import {
   dashboardOrganizationRoles,
@@ -69,6 +69,134 @@ export async function createOrganizationUser(
         organizationId: organizationContext.organizationId,
       },
       headers: await headers(),
+    });
+  } catch (error) {
+    await context.internalAdapter.deleteUser(user.id);
+    throw error;
+  }
+
+  return { userId: user.id };
+}
+
+export type OrganizationOption = { id: string; name: string };
+
+export async function listOrganizationsForUserManagement(): Promise<OrganizationOption[]> {
+  const session = await getCurrentSession();
+  if (!session || session.user.role !== AuthRole.ADMIN) {
+    throw new Error("Only system administrators can choose an organization.");
+  }
+
+  const organizations = await database
+    .collection<{ id: string; name: string }>("organization")
+    .find({}, { projection: { id: 1, name: 1 } })
+    .sort({ name: 1 })
+    .toArray();
+
+  return organizations.map(({ id, name }) => ({ id, name }));
+}
+
+async function assertSystemAdminOrganizationAccess(organizationId: string) {
+  const session = await getCurrentSession();
+  if (!session || session.user.role !== AuthRole.ADMIN) {
+    throw new Error("Only system administrators can manage organization users.");
+  }
+
+  const organization = await database
+    .collection<{ id: string; name: string }>("organization")
+    .findOne({ id: organizationId }, { projection: { id: 1, name: 1 } });
+  if (!organization) {
+    throw new Error("Choose a valid organization.");
+  }
+
+  return { session, organization };
+}
+
+export async function addUserToOrganizationAsAdmin(
+  userId: string,
+  organizationId: string,
+  accountType: AccountType,
+) {
+  if (!isAssignableOrganizationRole(accountType)) {
+    throw new Error("Choose a valid organization role.");
+  }
+  const { organization } = await assertSystemAdminOrganizationAccess(organizationId);
+  const context = await auth.$context;
+  const user = await context.internalAdapter.findUserById(userId);
+  if (!user) {
+    throw new Error("User not found.");
+  }
+  const userData = user as typeof user & { role?: string; accountType?: string };
+  if (
+    userData.role === AuthRole.ADMIN ||
+    userData.accountType === AccountType.ADMIN ||
+    userData.accountType === AccountType.SUPER_ADMIN
+  ) {
+    throw new Error("System administrators cannot be added to an organization.");
+  }
+
+  const member = await database.collection<{ id: string; role: string }>("member").findOne({
+    organizationId: organization.id,
+    userId,
+  });
+  if (member?.role === AccountType.OWNER) {
+    throw new Error("The organization owner role cannot be reassigned.");
+  }
+
+  if (member) {
+    await database
+      .collection("member")
+      .updateOne({ id: member.id }, { $set: { role: accountType } });
+  } else {
+    await database.collection("member").insertOne({
+      id: crypto.randomUUID(),
+      userId,
+      organizationId: organization.id,
+      role: accountType,
+      createdAt: new Date(),
+    });
+  }
+}
+
+export async function createOrganizationUserAsAdmin(
+  input: { name: string; email: string; password: string },
+  organizationId: string,
+  accountType: AccountType,
+) {
+  const parsedInput = signupSchema.safeParse(input);
+  if (!parsedInput.success) {
+    throw new Error(parsedInput.error.issues[0]?.message ?? "Invalid user details.");
+  }
+  if (!isAssignableOrganizationRole(accountType)) {
+    throw new Error("Choose a valid organization role.");
+  }
+  const { organization } = await assertSystemAdminOrganizationAccess(organizationId);
+  const context = await auth.$context;
+  const email = parsedInput.data.email.trim().toLowerCase();
+  if (await context.internalAdapter.findUserByEmail(email)) {
+    throw new Error("An account already uses this email. Add that user instead.");
+  }
+
+  const password = await context.password.hash(parsedInput.data.password);
+  const user = await context.internalAdapter.createUser({
+    email,
+    emailVerified: false,
+    name: parsedInput.data.name,
+    role: AuthRole.USER,
+    accountType: AccountType.USER,
+  });
+  try {
+    await context.internalAdapter.linkAccount({
+      userId: user.id,
+      providerId: "credential",
+      accountId: user.id,
+      password,
+    });
+    await database.collection("member").insertOne({
+      id: crypto.randomUUID(),
+      userId: user.id,
+      organizationId: organization.id,
+      role: accountType,
+      createdAt: new Date(),
     });
   } catch (error) {
     await context.internalAdapter.deleteUser(user.id);

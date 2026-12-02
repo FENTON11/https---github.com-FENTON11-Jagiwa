@@ -28,8 +28,7 @@ import {
   Sprout,
 } from "lucide-react";
 import Link from "next/link";
-import { AccountType, AuthRole, User as UserType } from "@/typing";
-import { InviteUserActions } from "@/components/user/InviteUserActions";
+import { AccountType, User as UserType } from "@/typing";
 import { normalizeAccountType } from "@/lib/roles";
 
 const isBanned = (user: UserType): boolean => {
@@ -228,12 +227,6 @@ function formatDate(date: Date | string | undefined): string {
   if (!date) return "Never";
   const d = new Date(date);
   return d.toLocaleDateString();
-}
-
-function formatDateTime(date: Date | string | undefined): string {
-  if (!date) return "Never";
-  const d = new Date(date);
-  return d.toLocaleString();
 }
 
 // Columns definition
