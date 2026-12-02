@@ -5,7 +5,6 @@ import { getActiveOrganizationContext, getCurrentSession } from "@/lib/auth/acce
 import {
   dashboardOrganizationRoles,
   isAssignableOrganizationRole,
-  normalizeAccountType,
 } from "@/lib/roles";
 import { signupSchema } from "@/schema/auth";
 import { AccountType, AuthRole } from "@/typing";
@@ -205,92 +204,4 @@ export async function createOrganizationUserAsAdmin(
   }
 
   return { userId: user.id };
-}
-
-async function getManagedOrganizationMember(memberId: string) {
-  const session = await getCurrentSession();
-  if (!session) {
-    throw new Error("Sign in to manage organization members.");
-  }
-
-  const organizationContext = await getActiveOrganizationContext(session);
-  if (
-    !organizationContext ||
-    !dashboardOrganizationRoles.includes(organizationContext.role)
-  ) {
-    throw new Error("Only an organization owner or manager can manage members.");
-  }
-
-  const member = organizationContext.organization.members.find(
-    (organizationMember) => organizationMember.id === memberId,
-  );
-  if (!member) {
-    throw new Error("This user is not a member of the active organization.");
-  }
-  if (member.userId === session.user.id) {
-    throw new Error("You cannot manage your own organization membership.");
-  }
-  if (normalizeAccountType(member.role) === AccountType.OWNER) {
-    throw new Error("The organization owner cannot be modified.");
-  }
-
-  return { member, organizationContext, session };
-}
-
-export async function updateOrganizationMemberRole(
-  memberId: string,
-  accountType: AccountType,
-) {
-  if (!isAssignableOrganizationRole(accountType)) {
-    throw new Error("Choose a valid organization role.");
-  }
-
-  const { member, organizationContext, session } =
-    await getManagedOrganizationMember(memberId);
-  const result = await database.collection("member").updateOne(
-    {
-      id: member.id,
-      organizationId: organizationContext.organizationId,
-      userId: { $ne: session.user.id },
-      role: { $ne: AccountType.OWNER },
-    },
-    { $set: { role: accountType } },
-  );
-  if (result.matchedCount !== 1) {
-    throw new Error("The organization owner cannot be modified.");
-  }
-}
-
-export async function removeOrganizationMember(memberId: string) {
-  const { member, organizationContext, session } =
-    await getManagedOrganizationMember(memberId);
-  const members = database.collection("member");
-  const result = await members.deleteOne({
-    id: member.id,
-    organizationId: organizationContext.organizationId,
-    userId: { $ne: session.user.id },
-    role: { $ne: AccountType.OWNER },
-  });
-  if (result.deletedCount !== 1) {
-    throw new Error("The organization owner cannot be removed.");
-  }
-
-  const remainingMembership = await members.findOne({
-    userId: member.userId,
-  });
-  if (!remainingMembership) {
-    const context = await auth.$context;
-    const user = await context.internalAdapter.findUserById(member.userId);
-    if (
-      user &&
-      normalizeAccountType(
-        (user as typeof user & { accountType?: string }).accountType,
-      ) !== AccountType.UNKNOWN
-    ) {
-      await context.internalAdapter.updateUser(member.userId, {
-        accountType: AccountType.USER,
-        role: AuthRole.USER,
-      });
-    }
-  }
 }

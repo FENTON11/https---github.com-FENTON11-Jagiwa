@@ -1,15 +1,8 @@
 "use client";
 
 import { authClient } from "@/lib/auth-client";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 type OrganizationOption = {
@@ -27,10 +20,6 @@ export function OrganizationSwitcher({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [selectedId, setSelectedId] = useState(activeOrganizationId);
-
-  useEffect(() => {
-    setSelectedId(activeOrganizationId);
-  }, [activeOrganizationId]);
 
   const changeOrganization = (organizationId: string) => {
     setSelectedId(organizationId);
@@ -56,24 +45,18 @@ export function OrganizationSwitcher({
   };
 
   return (
-    <Select
+    <select
+      aria-label="Active organization"
+      className="w-full rounded-md border bg-background px-2 py-2 text-sm"
       value={selectedId}
       disabled={isPending}
-      onValueChange={changeOrganization}
+      onChange={(event) => changeOrganization(event.target.value)}
     >
-      <SelectTrigger
-        aria-label="Active organization"
-        className="h-9 w-full rounded-lg bg-background"
-      >
-        <SelectValue placeholder="Select organization" />
-      </SelectTrigger>
-      <SelectContent>
-        {organizations.map((organization) => (
-          <SelectItem key={organization.id} value={organization.id}>
-            {organization.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      {organizations.map((organization) => (
+        <option key={organization.id} value={organization.id}>
+          {organization.name}
+        </option>
+      ))}
+    </select>
   );
 }
