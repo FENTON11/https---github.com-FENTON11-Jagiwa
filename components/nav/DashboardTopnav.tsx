@@ -4,9 +4,10 @@ import { AiOutlineMenu } from "react-icons/ai";
 import { RiNotification3Line } from "react-icons/ri";
 import { MdKeyboardArrowDown } from "react-icons/md";
 import { TooltipComponent } from "@syncfusion/ej2-react-popups";
-import avatar from "../../data/avatar.jpg";
+// import avatar from "../../data/avatar.jpg";
 import Notification from "../notification/Notification";
 import UserProfile from "../UserProfile/UserProfile";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useStateContext } from "../../context/ContextProvider";
 
 const NavButton = ({
@@ -88,11 +89,10 @@ const Navbar = () => {
             className="flex items-center gap-2 cursor-pointer p-1 hover:bg-light-gray rounded-lg"
             onClick={() => handleClick("userProfile")}
           >
-            <img
-              className="rounded-full w-8 h-8"
-              src={avatar.src}
-              alt="user-profile"
-            />
+            <Avatar>
+              <AvatarImage src="https://github.com/shadcn.png" />
+              <AvatarFallback>CN</AvatarFallback>
+            </Avatar>
             <p>
               <span className="text-gray-400 text-14">Hi,</span>{" "}
               <span className="text-gray-400 font-bold ml-1 text-14">John</span>
