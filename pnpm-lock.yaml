@@ -65,12 +65,12 @@ importers:
       '@radix-ui/react-tooltip':
         specifier: ^1.2.8
         version: 1.2.8(@types/react-dom@19.2.3(@types/react@19.2.7))(@types/react@19.2.7)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
-      '@syncfusion/ej2-react-charts':
-        specifier: ^35.2.15
-        version: 35.2.15
       '@tanstack/react-table':
         specifier: ^8.21.3
         version: 8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      apexcharts:
+        specifier: ^8.10.0
+        version: 8.10.0
       better-auth:
         specifier: ^1.4.10
         version: 1.4.10(mongodb@7.0.0)(next@16.1.1(@babel/core@7.28.5)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
@@ -101,6 +101,9 @@ importers:
       react:
         specifier: 19.2.3
         version: 19.2.3
+      react-apexcharts:
+        specifier: ^2.2.1
+        version: 2.2.1(apexcharts@8.10.0)(react@19.2.3)
       react-day-picker:
         specifier: ^9.13.0
         version: 9.13.0(react@19.2.3)
@@ -1144,64 +1147,6 @@ packages:
   '@swc/helpers@0.5.15':
     resolution: {integrity: sha512-JQ5TuMi45Owi4/BIMAJBoSQoOJu12oOk/gADqlcUL9JEdHB8vyjUSsxqeNXnmXHjYKMi2WcYtezGEEhqUI/E2g==}
 
-  '@syncfusion/ej2-base@35.2.15':
-    resolution: {integrity: sha512-Cr5yy/D6+AwzgwVmL3HTVxNE0UvyHMeKMW/RnYyaO4e6z2FPzlNTkkr8GuswWxfVEZYNqP7JeQfEmfzsxAWklg==}
-    hasBin: true
-
-  '@syncfusion/ej2-buttons@35.2.12':
-    resolution: {integrity: sha512-u5JvHWnwjc1EDq6P+32FdBuXOa8uIs+UPOtjzwWQ45lb/CeH27N09MlGNJ+lmSWaE/RuWkyQ87ZkCh/+GdTsUg==}
-
-  '@syncfusion/ej2-calendars@35.2.15':
-    resolution: {integrity: sha512-j82JleJBbJrJT/LOedpEGG85EmPR1aBpHAp6F7KMctuHn9TzQkr436xQLRi4Lk+RJJpQJhBahxCqh2crzMYghA==}
-
-  '@syncfusion/ej2-charts@35.2.15':
-    resolution: {integrity: sha512-PULQCT2pjpiRQLptD6WxpsGflZUiqqjupaQvp0LIwK7ifGcf5d+IJEOpXYUjm95RhxI04TquffK6DptfVRNQaw==}
-
-  '@syncfusion/ej2-compression@35.2.12':
-    resolution: {integrity: sha512-/proqHIs41p9wJFLr7QOGWR4WMdM0b8teHoXtQvJJ4OBjpqi7k13WO0rhL3Zrft1wk5tMR6OHetkqDsxWeEqew==}
-
-  '@syncfusion/ej2-data@35.2.12':
-    resolution: {integrity: sha512-6q/ZZf7rHmZO5MBG4GPwQSNLpumrfxGmti0N4H0YgHWsmUQcH/vdseSndjTFNUt0zyq59XOTQBP4sn8REPC3CA==}
-
-  '@syncfusion/ej2-excel-export@35.2.12':
-    resolution: {integrity: sha512-j8WKsSHI/97zYi8ngxHK+ytsPui2Dq+HfOW07+s6AInzcgS0aYuhHuUsnihsWj47t9BytIVIwjQ8Q8EeBbj6TA==}
-
-  '@syncfusion/ej2-file-utils@35.2.12':
-    resolution: {integrity: sha512-c2J7P4LVWJf5ay+yUie+qi8OOalDI7M+J3LBcbT4vLjB7xxu+w++bVV13ku5d5vGg+bVgldvbYvMkUbWzccAzA==}
-
-  '@syncfusion/ej2-icons@35.2.12':
-    resolution: {integrity: sha512-pW/PRDWqHvwhOJ4dt79Y4+kogYYuKiQaZfjRffOCVJnt1S1xnqO2dU7Sj4mNt1Hp+3HCci/wLE6KZUmc6UAAKw==}
-
-  '@syncfusion/ej2-inputs@35.2.15':
-    resolution: {integrity: sha512-sPeZNy3o+EZSQnhq+hO/7xqsuyVbdCG/kiwTGx2lTIJyFp8YaC1oxVvX7ux3PzgmtrHZyzDJzTkN7aKQ7qnDGg==}
-
-  '@syncfusion/ej2-lists@35.2.12':
-    resolution: {integrity: sha512-pPKiRjPkX1dR7q46UhrdaIuY34BxzmPvkd8rKULZe8RtPwsSTeE2M2f+7iczYGsz4m/0x2Vl7rgSZt4dTHcINQ==}
-
-  '@syncfusion/ej2-navigations@35.2.15':
-    resolution: {integrity: sha512-+Qkb7MV5tH+PnRxo/rM8zT3iQP3JqsehI6XuUKW9XLU+J5YpCrtEuM4t+1+PTfaf/8zhrVWRC5k0vy5ckumtEg==}
-
-  '@syncfusion/ej2-notifications@35.2.12':
-    resolution: {integrity: sha512-rZuxmcBcWbK3qxrtFyWk8x+AMmXzGoI8xqNzn4fDwENUYWXB9xIwT4SGowJa9aG6iYXO4XA/QdQA6T4AozXJOQ==}
-
-  '@syncfusion/ej2-pdf-export@35.2.12':
-    resolution: {integrity: sha512-qvEtu55tRdj6cP0f7ElvDoEJ4DIOKgxqkuFhqRu+aASGqIuBUpiiHKvI2H9TdfZsNEhxnhMoYSrxuib9s0filw==}
-
-  '@syncfusion/ej2-popups@35.2.12':
-    resolution: {integrity: sha512-RoHAmct0T7kwXZLmLsHvLLNE4qY/AdoRsdnnc7JaDO/FAr0tUrg+RQbgXY4Jx4zFPVpPKsfcN9Uf7wsDs8la9Q==}
-
-  '@syncfusion/ej2-react-base@35.2.12':
-    resolution: {integrity: sha512-ztsSOMGEaNAZmZluzQEDe7HXnv8IYt2P9K6hEqxwD/QACZnJfA5c5DieArZw7HPAcB3LrGgbZBqk6IQ1Z1wFZw==}
-
-  '@syncfusion/ej2-react-charts@35.2.15':
-    resolution: {integrity: sha512-PjUnr94G1/rT6p/vPnr/wOx3nHyX8QQ+ttchnRoPYGocwPVA72kkAj9Xm7uWJDLK1MslQtSZK0uoBvMSonqFAA==}
-
-  '@syncfusion/ej2-splitbuttons@35.2.12':
-    resolution: {integrity: sha512-MP6Ma+7PAppy9FljOVIkd/SvG+tq4kEyCimVxCQUYruM2D83yH97vGt10JKUkOHjMmm3VXzfdogZZAKS+VtrYA==}
-
-  '@syncfusion/ej2-svg-base@35.2.12':
-    resolution: {integrity: sha512-0XBb65StoX4lC4FtdAMs5BmJku340YIBD617kO6b4qXTnMqLtFawZsPban8FIRenC0vqUykL0rthrAYZAWzpyg==}
-
   '@tailwindcss/node@4.1.18':
     resolution: {integrity: sha512-DoR7U1P7iYhw16qJ49fgXUlry1t4CpXeErJHnQ44JgTSKMaZUdf17cfn5mHchfJ4KRBZRFA/Coo+MUF5+gOaCQ==}
 
@@ -1546,6 +1491,13 @@ packages:
   ansi-styles@4.3.0:
     resolution: {integrity: sha512-zbB9rCJAT1rbjiVDb2hqKFHNYLxgtk8NURxZ3IZwD3F6NtxbXZQCnnSi1Lkx+IDohdPlFp222wVALIheZJQSEg==}
     engines: {node: '>=8'}
+
+  apex-commons@0.11.1:
+    resolution: {integrity: sha512-NZSuYHD8Yhag7c9a7eeRoYjd01XaIRQ5bE2KBgZU3J59FSs9CzZa7kzYIIs5ibLfEGES3ShbD8aDYhqrMisKSQ==}
+
+  apexcharts@8.10.0:
+    resolution: {integrity: sha512-aX0/ukrXT0Cg9rHdFAmDgOFnEAq4zb263oZtlWHENP1xx+15iYS2hRKlQC4JCU54AO8Iwkw70LCk2FEr8hYL8A==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
 
   argparse@2.0.1:
     resolution: {integrity: sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q==}
@@ -2733,6 +2685,12 @@ packages:
 
   queue-microtask@1.2.3:
     resolution: {integrity: sha512-NuaNSa6flKT5JaSYQzJok04JzTL1CA6aGhv5rfLW3PgqA+M2ChpZQnAC8h8i4ZFkBS8X5RqkDBHA7r4hej3K9A==}
+
+  react-apexcharts@2.2.1:
+    resolution: {integrity: sha512-cRx+RpRk6WG0SZelOvqDOqbJOWoUSHWAreAkgpNJwsG9axV+uEtTh8zOATW2uK0IjfmFZA8KenSIipslbras4g==}
+    peerDependencies:
+      apexcharts: '>=5.10.1'
+      react: '>=16.8.0'
 
   react-day-picker@9.13.0:
     resolution: {integrity: sha512-euzj5Hlq+lOHqI53NiuNhCP8HWgsPf/bBAVijR50hNaY1XwjKjShAnIe8jm8RD2W9IJUvihDIZ+KrmqfFzNhFQ==}
@@ -4139,107 +4097,6 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
-  '@syncfusion/ej2-base@35.2.15':
-    dependencies:
-      '@syncfusion/ej2-icons': 35.2.12
-
-  '@syncfusion/ej2-buttons@35.2.12':
-    dependencies:
-      '@syncfusion/ej2-base': 35.2.15
-
-  '@syncfusion/ej2-calendars@35.2.15':
-    dependencies:
-      '@syncfusion/ej2-base': 35.2.15
-      '@syncfusion/ej2-buttons': 35.2.12
-      '@syncfusion/ej2-inputs': 35.2.15
-      '@syncfusion/ej2-lists': 35.2.12
-      '@syncfusion/ej2-popups': 35.2.12
-
-  '@syncfusion/ej2-charts@35.2.15':
-    dependencies:
-      '@syncfusion/ej2-base': 35.2.15
-      '@syncfusion/ej2-calendars': 35.2.15
-      '@syncfusion/ej2-data': 35.2.12
-      '@syncfusion/ej2-excel-export': 35.2.12
-      '@syncfusion/ej2-navigations': 35.2.15
-      '@syncfusion/ej2-pdf-export': 35.2.12
-      '@syncfusion/ej2-svg-base': 35.2.12
-
-  '@syncfusion/ej2-compression@35.2.12':
-    dependencies:
-      '@syncfusion/ej2-file-utils': 35.2.12
-
-  '@syncfusion/ej2-data@35.2.12':
-    dependencies:
-      '@syncfusion/ej2-base': 35.2.15
-
-  '@syncfusion/ej2-excel-export@35.2.12':
-    dependencies:
-      '@syncfusion/ej2-base': 35.2.15
-      '@syncfusion/ej2-compression': 35.2.12
-
-  '@syncfusion/ej2-file-utils@35.2.12': {}
-
-  '@syncfusion/ej2-icons@35.2.12': {}
-
-  '@syncfusion/ej2-inputs@35.2.15':
-    dependencies:
-      '@syncfusion/ej2-base': 35.2.15
-      '@syncfusion/ej2-buttons': 35.2.12
-      '@syncfusion/ej2-popups': 35.2.12
-      '@syncfusion/ej2-splitbuttons': 35.2.12
-
-  '@syncfusion/ej2-lists@35.2.12':
-    dependencies:
-      '@syncfusion/ej2-base': 35.2.15
-      '@syncfusion/ej2-buttons': 35.2.12
-      '@syncfusion/ej2-data': 35.2.12
-      '@syncfusion/ej2-popups': 35.2.12
-
-  '@syncfusion/ej2-navigations@35.2.15':
-    dependencies:
-      '@syncfusion/ej2-base': 35.2.15
-      '@syncfusion/ej2-buttons': 35.2.12
-      '@syncfusion/ej2-data': 35.2.12
-      '@syncfusion/ej2-inputs': 35.2.15
-      '@syncfusion/ej2-lists': 35.2.12
-      '@syncfusion/ej2-notifications': 35.2.12
-      '@syncfusion/ej2-popups': 35.2.12
-
-  '@syncfusion/ej2-notifications@35.2.12':
-    dependencies:
-      '@syncfusion/ej2-base': 35.2.15
-      '@syncfusion/ej2-buttons': 35.2.12
-      '@syncfusion/ej2-popups': 35.2.12
-
-  '@syncfusion/ej2-pdf-export@35.2.12':
-    dependencies:
-      '@syncfusion/ej2-compression': 35.2.12
-
-  '@syncfusion/ej2-popups@35.2.12':
-    dependencies:
-      '@syncfusion/ej2-base': 35.2.15
-      '@syncfusion/ej2-buttons': 35.2.12
-
-  '@syncfusion/ej2-react-base@35.2.12':
-    dependencies:
-      '@syncfusion/ej2-base': 35.2.15
-
-  '@syncfusion/ej2-react-charts@35.2.15':
-    dependencies:
-      '@syncfusion/ej2-base': 35.2.15
-      '@syncfusion/ej2-charts': 35.2.15
-      '@syncfusion/ej2-react-base': 35.2.12
-
-  '@syncfusion/ej2-splitbuttons@35.2.12':
-    dependencies:
-      '@syncfusion/ej2-base': 35.2.15
-      '@syncfusion/ej2-popups': 35.2.12
-
-  '@syncfusion/ej2-svg-base@35.2.12':
-    dependencies:
-      '@syncfusion/ej2-base': 35.2.15
-
   '@tailwindcss/node@4.1.18':
     dependencies:
       '@jridgewell/remapping': 2.3.5
@@ -4545,6 +4402,12 @@ snapshots:
   ansi-styles@4.3.0:
     dependencies:
       color-convert: 2.0.1
+
+  apex-commons@0.11.1: {}
+
+  apexcharts@8.10.0:
+    dependencies:
+      apex-commons: 0.11.1
 
   argparse@2.0.1: {}
 
@@ -5784,6 +5647,12 @@ snapshots:
   punycode@2.3.1: {}
 
   queue-microtask@1.2.3: {}
+
+  react-apexcharts@2.2.1(apexcharts@8.10.0)(react@19.2.3):
+    dependencies:
+      apexcharts: 8.10.0
+      prop-types: 15.8.1
+      react: 19.2.3
 
   react-day-picker@9.13.0(react@19.2.3):
     dependencies:

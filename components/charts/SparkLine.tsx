@@ -1,34 +1,52 @@
-import React from 'react'
+import React from "react";
+import ReactApexChart from "react-apexcharts";
+import type { ApexOptions } from "apexcharts";
 
 interface SparkLineProps {
   currentColor: string;
   id: string;
-  type: 'Line' | 'Column' | 'WinLoss';
+  type: "Line" | "Column" | "WinLoss";
   height: string;
   width: string;
   data: any[];
   color: string;
 }
-import {SparklineComponent, Inject, SparklineTooltip} from '@syncfusion/ej2-react-charts'
-const SparkLine = ({id, height, width, data, color, type,currentColor}: SparkLineProps) => {
-  return (
-   <SparklineComponent
-     id={id}
-     height={height}
-     width={width}
-     lineWidth={1}
-     valueType="Numeric"
-     fill={color}
-      border={{ color: currentColor, width: 2 }}
-      dataSource={data} 
-      xName="x"
-      yName="y"
-      type={type}
-      
-   >
-    <Inject services={[SparklineTooltip]}/>
-   </SparklineComponent>
-  )
-}
 
-export default SparkLine
+const SparkLine = ({
+  id,
+  height,
+  width,
+  data,
+  color,
+  type,
+}: SparkLineProps) => {
+  const chartType: "bar" | "area" = type === "Column" ? "bar" : "area";
+
+  const options: ApexOptions = {
+    chart: {
+      id: id,
+      type: chartType,
+      sparkline: { enabled: true },
+      height: height,
+      width: width,
+    },
+    colors: [color],
+    stroke: { curve: "smooth", width: 2 },
+    fill: { opacity: 0.3 },
+    tooltip: { enabled: true },
+  };
+
+  const seriesData = data.map((d: any) => d.yval ?? d.y ?? d);
+
+  return (
+    <ReactApexChart
+      options={options}
+      series={[{ data: seriesData }]}
+      type={chartType}
+      height={height}
+      width={width}
+    />
+  );
+};
+
+export default SparkLine;
