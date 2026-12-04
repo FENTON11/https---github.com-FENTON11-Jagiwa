@@ -1,10 +1,8 @@
-"use client";
 import React, { useEffect } from "react";
 import { AiOutlineMenu } from "react-icons/ai";
 import { RiNotification3Line } from "react-icons/ri";
 import { MdKeyboardArrowDown } from "react-icons/md";
-import { TooltipComponent } from "@syncfusion/ej2-react-popups";
-// import avatar from "../../data/avatar.jpg";
+import avatar from "../../data/avatar.jpg";
 import Notification from "../notification/Notification";
 import UserProfile from "../UserProfile/UserProfile";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -23,21 +21,21 @@ const NavButton = ({
   color: string;
   dotColor?: string;
 }) => (
-  <TooltipComponent content={title} position="BottomCenter">
-    <button
-      type="button"
-      onClick={customFunc}
-      style={{ color }}
-      className="relative text-xl rounded-full p-3 hover:bg-light-gray"
-    >
-      <span
-        style={{ background: dotColor }}
-        className="absolute inline-flex rounded-full h-2 w-2 right-2 top-2"
-      />
-      {icon}
-    </button>
-  </TooltipComponent>
+  <button
+    type="button"
+    title={title}
+    onClick={customFunc}
+    style={{ color }}
+    className="relative text-xl rounded-full p-3 hover:bg-light-gray"
+  >
+    <span
+      style={{ background: dotColor }}
+      className="absolute inline-flex rounded-full h-2 w-2 right-2 top-2"
+    />
+    {icon}
+  </button>
 );
+
 const Navbar = () => {
   const {
     currentColor,
@@ -67,7 +65,6 @@ const Navbar = () => {
     }
   }, [screenSize]);
 
-  const handleActiveMenu = () => setActiveMenu(!activeMenu);
   return (
     <div className="flex justify-between p-2 md:mx-6 relative">
       <NavButton
@@ -84,22 +81,21 @@ const Navbar = () => {
           color={currentColor}
           icon={<RiNotification3Line />}
         />
-        <TooltipComponent content="Profile" position="BottomCenter">
-          <div
-            className="flex items-center gap-2 cursor-pointer p-1 hover:bg-light-gray rounded-lg"
-            onClick={() => handleClick("userProfile")}
-          >
-            <Avatar>
-              <AvatarImage src="https://github.com/shadcn.png" />
-              <AvatarFallback>CN</AvatarFallback>
-            </Avatar>
-            <p>
-              <span className="text-gray-400 text-14">Hi,</span>{" "}
-              <span className="text-gray-400 font-bold ml-1 text-14">John</span>
-            </p>
-            <MdKeyboardArrowDown className="text-gray-400 text-14" />
-          </div>
-        </TooltipComponent>
+        <div
+          title="Profile"
+          className="flex items-center gap-2 cursor-pointer p-1 hover:bg-light-gray rounded-lg"
+          onClick={() => handleClick("userProfile")}
+        >
+          <Avatar>
+            <AvatarImage src={avatar.src} alt="user-profile" />
+            <AvatarFallback>CN</AvatarFallback>
+          </Avatar>
+          <p>
+            <span className="text-gray-400 text-14">Hi,</span>{" "}
+            <span className="text-gray-400 font-bold ml-1 text-14">John</span>
+          </p>
+          <MdKeyboardArrowDown className="text-gray-400 text-14" />
+        </div>
         {isClicked.notification && <Notification />}
         {isClicked.userProfile && <UserProfile />}
       </div>
