@@ -1,6 +1,16 @@
 import React from 'react'
 
-const SparkLine = () => {
+interface SparkLineProps {
+  currentColor: string;
+  id: string;
+  type: string;
+  height: string;
+  width: string;
+  data: any[];
+  color: string;
+}
+import {SparklineComponent, Inject, SparklineTooltip} from '@syncfusion/ej2-react-charts'
+const SparkLine = (props: SparkLineProps) => {
   return (
     <div>SparkLine</div>
   )

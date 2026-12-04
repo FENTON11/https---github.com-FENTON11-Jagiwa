@@ -28,6 +28,7 @@
     "@radix-ui/react-switch": "^1.2.6",
     "@radix-ui/react-tabs": "^1.1.13",
     "@radix-ui/react-tooltip": "^1.2.8",
+    "@syncfusion/ej2-react-charts": "^35.2.15",
     "@tanstack/react-table": "^8.21.3",
     "better-auth": "^1.4.10",
     "class-variance-authority": "^0.7.1",
