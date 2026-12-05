@@ -184,7 +184,10 @@ export async function requireOrganizationRoles(
         : "/waiting-room",
     );
   }
-  if (!allowedRoles.includes(organizationContext.role)) {
+  if (
+    !dashboardOrganizationRoles.includes(organizationContext.role) &&
+    !allowedRoles.includes(organizationContext.role)
+  ) {
     redirect(getAccountTypeHomePath(organizationContext.role));
   }
 

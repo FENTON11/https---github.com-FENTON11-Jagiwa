@@ -11,7 +11,10 @@ import {
   UserPlus,
   Gamepad2,
   Store,
+  type LucideIcon,
 } from "lucide-react";
+import { AccountType } from "@/typing";
+import { dashboardOrganizationRoles } from "@/lib/roles";
 
 import {
   Sidebar,
@@ -26,7 +29,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-const navigation = [
+const dashboardNavigation = [
   {
     title: "Dashboard",
     items: [
@@ -46,9 +49,48 @@ const navigation = [
   },
 ];
 
-export default function DashboardSidebar() {
+const workspaceItemByRole: Partial<
+  Record<AccountType, { title: string; href: string; icon: LucideIcon }>
+> = {
+  [AccountType.SHOP_ATTENDANT]: {
+    title: "Shop",
+    href: "/shop",
+    icon: ShoppingBag,
+  },
+  [AccountType.GAMER]: {
+    title: "Gaming",
+    href: "/gaming",
+    icon: Gamepad2,
+  },
+  [AccountType.SECURITY]: {
+    title: "Security",
+    href: "/security",
+    icon: ShieldCheck,
+  },
+  [AccountType.FARM_SUPERVISOR]: {
+    title: "Farm",
+    href: "/farm",
+    icon: Tractor,
+  },
+};
+
+export default function DashboardSidebar({
+  workspaceRole,
+}: {
+  workspaceRole: AccountType;
+}) {
   const pathname = usePathname();
   const { setOpenMobile, isMobile } = useSidebar();
+  const canAccessDashboard =
+    dashboardOrganizationRoles.includes(workspaceRole) ||
+    workspaceRole === AccountType.ADMIN ||
+    workspaceRole === AccountType.SUPER_ADMIN;
+  const workspaceItem = workspaceItemByRole[workspaceRole];
+  const navigation = canAccessDashboard
+    ? dashboardNavigation
+    : workspaceItem
+      ? [{ title: "Workspace", items: [workspaceItem] }]
+      : [];
 
   const isActive = (href: string) => pathname === href;
 
