@@ -22,6 +22,18 @@ export default async function RootLayout({
   const workspaceRole =
     organizationContext?.role ??
     normalizeAccountType(session.user.accountType);
+  const canCreateOrganization =
+    normalizeAccountType(session.user.accountType) === AccountType.OWNER;
+  const organizations = organizationContext
+    ? canCreateOrganization
+      ? organizationContext.organizations.map(({ id, name }) => ({ id, name }))
+      : [
+          {
+            id: organizationContext.organizationId,
+            name: organizationContext.organization.name,
+          },
+        ]
+    : [];
   const cookieStore = await cookies();
   const defaultOpen = cookieStore.get("sidebar_state")?.value === "true";
   return (
@@ -32,6 +44,10 @@ export default async function RootLayout({
             ? AccountType.USER
             : workspaceRole
         }
+        organizationName={organizationContext?.organization.name}
+        organizations={organizations}
+        activeOrganizationId={organizationContext?.organizationId}
+        canCreateOrganization={canCreateOrganization}
       />
       <main className="w-full">
         <Navbar />

@@ -1,6 +1,6 @@
 "use server";
 
-import { auth } from "@/lib/auth";
+import { auth, database } from "@/lib/auth";
 import { getCurrentSession } from "@/lib/auth/access";
 import { getAccountTypeHomePath, normalizeAccountType } from "@/lib/roles";
 import { AccountType, AuthRole } from "@/typing";
@@ -38,8 +38,25 @@ export async function createOrganizationForCurrentUser(name: string) {
   if (!session) {
     throw new Error("Sign in to create an organization.");
   }
-  if (normalizeAccountType(session.user.accountType) !== AccountType.UNKNOWN) {
-    throw new Error("Your account type has already been selected.");
+  const accountType = normalizeAccountType(session.user.accountType);
+  const membershipCollection = database.collection<{
+    userId: string;
+    role: string;
+  }>("member");
+  const isInitialOwner =
+    session.user.role === AuthRole.USER &&
+    accountType === AccountType.UNKNOWN &&
+    !(await membershipCollection.findOne({ userId: session.user.id }));
+  const ownerMembership =
+    session.user.role === AuthRole.USER && accountType === AccountType.OWNER
+      ? await membershipCollection.findOne({
+          userId: session.user.id,
+          role: AccountType.OWNER,
+        })
+      : null;
+
+  if (!isInitialOwner && !ownerMembership) {
+    throw new Error("Only an organization owner can create an organization.");
   }
 
   const slugBase =
@@ -67,11 +84,13 @@ export async function createOrganizationForCurrentUser(name: string) {
     headers: requestHeaders,
   });
 
-  const context = await auth.$context;
-  await context.internalAdapter.updateUser(session.user.id, {
-    accountType: AccountType.OWNER,
-    role: AuthRole.USER,
-  });
+  if (isInitialOwner) {
+    const context = await auth.$context;
+    await context.internalAdapter.updateUser(session.user.id, {
+      accountType: AccountType.OWNER,
+      role: AuthRole.USER,
+    });
+  }
 
   return { redirectTo: getAccountTypeHomePath(AccountType.OWNER) };
 }

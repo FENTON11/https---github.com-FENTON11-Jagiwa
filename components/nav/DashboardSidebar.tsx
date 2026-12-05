@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { AccountType } from "@/typing";
 import { dashboardOrganizationRoles } from "@/lib/roles";
+import { OrganizationSwitcher } from "@/components/nav/OrganizationSwitcher";
 
 import {
   Sidebar,
@@ -76,8 +77,16 @@ const workspaceItemByRole: Partial<
 
 export default function DashboardSidebar({
   workspaceRole,
+  organizationName,
+  organizations,
+  activeOrganizationId,
+  canCreateOrganization,
 }: {
   workspaceRole: AccountType;
+  organizationName?: string;
+  organizations: { id: string; name: string }[];
+  activeOrganizationId?: string;
+  canCreateOrganization: boolean;
 }) {
   const pathname = usePathname();
   const { setOpenMobile, isMobile } = useSidebar();
@@ -109,6 +118,21 @@ export default function DashboardSidebar({
           <Store className="size-5 shrink-0" />
           <span className="truncate">Jagiwa</span>
         </Link>
+        {organizationName && (
+          <div className="group-data-[collapsible=icon]:hidden px-2">
+            {activeOrganizationId ? (
+              <OrganizationSwitcher
+                organizations={organizations}
+                activeOrganizationId={activeOrganizationId}
+                canCreateOrganization={canCreateOrganization}
+              />
+            ) : (
+              <p className="truncate rounded-md border bg-background px-2 py-2 text-sm">
+                {organizationName}
+              </p>
+            )}
+          </div>
+        )}
       </SidebarHeader>
 
       <SidebarContent>
