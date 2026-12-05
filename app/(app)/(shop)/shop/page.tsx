@@ -5,7 +5,8 @@ import { getShopAccess } from "@/lib/shop/access";
 import { getShopDashboardData } from "@/lib/shop/repository";
 import { AuthRole } from "@/typing";
 import { database } from "@/lib/auth";
-import ShopDashboardClient from "./ShopDashboardClient";
+import ShopDashboard from "@/components/shop/ShopDashboard";
+import { ShopOrganizationPicker } from "@/components/shop/ShopOrganizationPicker";
 import { ShopDashboardSkeleton } from "@/components/shop/ShopDashboardSkeleton";
 
 type ShopPageProps = {
@@ -45,7 +46,7 @@ async function ShopWorkspace({ searchParams }: ShopPageProps) {
 
   if (isSystemAdmin && !selectedOrganization) {
     return (
-      <AdminOrganizationPicker
+      <ShopOrganizationPicker
         organizations={organizations}
         selectedOrganizationId={requestedOrganizationId}
       />
@@ -69,12 +70,14 @@ async function ShopWorkspace({ searchParams }: ShopPageProps) {
   return (
     <>
       {isSystemAdmin && (
-        <AdminOrganizationPicker
+        <ShopOrganizationPicker
+          key={access.organizationId}
           organizations={organizations}
           selectedOrganizationId={access.organizationId}
         />
       )}
-      <ShopDashboardClient
+      <ShopDashboard
+        key={access.organizationId}
         initialProducts={dashboard.products}
         initialSales={dashboard.sales}
         initialSummary={dashboard.summary}
@@ -83,55 +86,6 @@ async function ShopWorkspace({ searchParams }: ShopPageProps) {
         cashier={access.attendant}
       />
     </>
-  );
-}
-
-function AdminOrganizationPicker({
-  organizations,
-  selectedOrganizationId,
-}: {
-  organizations: OrganizationOption[];
-  selectedOrganizationId?: string;
-}) {
-  return (
-    <section className="mx-auto mt-5 flex max-w-[1500px] flex-wrap items-end justify-between gap-4 rounded-xl border bg-card p-4">
-      <div>
-        <h1 className="font-semibold">Shop organization</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Select an organization to view its shop workspace.
-        </p>
-      </div>
-      {organizations.length > 0 ? (
-        <form action="/shop" method="get" className="flex flex-wrap gap-2">
-          <select
-            aria-label="Shop organization"
-            name="organizationId"
-            defaultValue={selectedOrganizationId ?? ""}
-            required
-            className="min-w-56 rounded-md border bg-background px-3 py-2 text-sm"
-          >
-            <option value="" disabled>
-              Choose an organization
-            </option>
-            {organizations.map((organization) => (
-              <option key={organization.id} value={organization.id}>
-                {organization.name}
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-          >
-            Open shop
-          </button>
-        </form>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          No organizations are available.
-        </p>
-      )}
-    </section>
   );
 }
 

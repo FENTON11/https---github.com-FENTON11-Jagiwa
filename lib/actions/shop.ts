@@ -21,11 +21,6 @@ import type {
 const productSchema = z.object({
   name: z.string().trim().min(2).max(100),
   category: z.string().trim().min(1).max(50),
-  sku: z
-    .string()
-    .trim()
-    .max(40)
-    .regex(/^[A-Za-z0-9._-]*$/),
   purchasePrice: z.number().int().min(0).refine(Number.isSafeInteger),
   sellingPrice: z.number().int().min(1).refine(Number.isSafeInteger),
   stock: z.number().int().min(0).max(1_000_000),
@@ -69,13 +64,20 @@ export async function createProductAction(
 
   await ensureShopIndexes();
   const now = new Date();
+  const skuPrefix =
+    parsed.data.name
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 18)
+      .replace(/-$/g, "") || "PRODUCT";
   const product: ProductDocument = {
     _id: new ObjectId(),
     organizationId: access.organizationId,
     ...parsed.data,
-    sku:
-      parsed.data.sku ||
-      `JG-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+    sku: `${skuPrefix}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`,
     createdAt: now,
     updatedAt: now,
   };
@@ -86,7 +88,7 @@ export async function createProductAction(
     if (error instanceof MongoServerError && error.code === 11000) {
       return {
         success: false,
-        error: "That SKU is already used in this organization.",
+        error: "A unique product code could not be generated. Try again.",
       };
     }
     throw error;
