@@ -65,6 +65,19 @@ export function ShopReceiptDialog({
               <span>Total</span>
               <span>{formatMoney(sale.total)}</span>
             </div>
+            {sale.amountTendered !== undefined &&
+              sale.changeDue !== undefined && (
+                <div className="space-y-1 rounded-lg bg-muted p-3 text-sm">
+                  <p className="flex justify-between gap-4">
+                    <span>Cash received</span>
+                    <span>{formatMoney(sale.amountTendered)}</span>
+                  </p>
+                  <p className="flex justify-between gap-4 font-medium">
+                    <span>Change to give</span>
+                    <span>{formatMoney(sale.changeDue)}</span>
+                  </p>
+                </div>
+              )}
             <p className="text-xs text-muted-foreground">
               {organizationName} · {sale.cashierName} · {sale.paymentMethod}
             </p>

@@ -73,6 +73,7 @@ export default function ShopDashboard({
     [],
   );
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Cash");
+  const [cashTendered, setCashTendered] = useState("");
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
   const [isSavingSale, setIsSavingSale] = useState(false);
   const [stockDrafts, setStockDrafts] = useState<Record<string, string>>(() =>
@@ -134,6 +135,7 @@ export default function ShopDashboard({
       toast.error(`Only ${product.stock} ${product.name} in stock.`);
       return;
     }
+    setCashTendered("");
     setCart((current) => {
       const line = current.find((item) => item.productId === product.id);
       return line
@@ -149,6 +151,7 @@ export default function ShopDashboard({
   function changeCartQuantity(productId: string, amount: number) {
     const product = products.find((item) => item.id === productId);
     if (!product) return;
+    setCashTendered("");
     setCart((current) =>
       current.flatMap((line) => {
         if (line.productId !== productId) return [line];
@@ -208,10 +211,26 @@ export default function ShopDashboard({
 
   async function completeSale() {
     if (!cart.length || isSavingSale) return;
+    const amountTendered =
+      paymentMethod === "Cash" ? Number(cashTendered) : undefined;
+    if (
+      paymentMethod === "Cash" &&
+      (cashTendered.trim() === "" ||
+        amountTendered === undefined ||
+        !Number.isSafeInteger(amountTendered) ||
+        amountTendered < cartTotal)
+    ) {
+      toast.error("Cash received must cover the full sale total.");
+      return;
+    }
     setIsSavingSale(true);
     try {
       const result = await createSaleAction(
-        { paymentMethod, items: cart },
+        {
+          paymentMethod,
+          items: cart,
+          ...(amountTendered !== undefined ? { amountTendered } : {}),
+        },
         organizationId,
       );
       if (!result.success) throw new Error(result.error);
@@ -241,6 +260,7 @@ export default function ShopDashboard({
       }));
       setReceipt(result.data);
       setCart([]);
+      setCashTendered("");
       toast.success("Sale recorded. Receipt is ready to download.");
     } catch (error) {
       toast.error(
@@ -362,9 +382,14 @@ export default function ShopDashboard({
                 cashierName={cashier.name}
                 cart={cartDetails}
                 total={cartTotal}
+                cashTendered={cashTendered}
                 paymentMethod={paymentMethod}
                 saving={isSavingSale}
-                onPaymentMethodChange={setPaymentMethod}
+                onPaymentMethodChange={(method) => {
+                  setPaymentMethod(method);
+                  if (method !== "Cash") setCashTendered("");
+                }}
+                onCashTenderedChange={setCashTendered}
                 onQuantityChange={changeCartQuantity}
                 onCompleteSale={() => void completeSale()}
               />

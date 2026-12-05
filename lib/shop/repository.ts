@@ -70,6 +70,8 @@ export function toSaleDto(sale: SaleDocument): SaleDto {
     itemCount: sale.itemCount,
     total: sale.total,
     profit: sale.profit,
+    amountTendered: sale.amountTendered,
+    changeDue: sale.changeDue,
     createdAt: sale.createdAt.toISOString(),
   };
 }

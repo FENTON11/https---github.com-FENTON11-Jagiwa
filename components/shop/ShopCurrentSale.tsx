@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -34,9 +35,11 @@ type ShopCurrentSaleProps = {
   cashierName: string;
   cart: CartDetail[];
   total: number;
+  cashTendered: string;
   paymentMethod: PaymentMethod;
   saving: boolean;
   onPaymentMethodChange: (method: PaymentMethod) => void;
+  onCashTenderedChange: (amount: string) => void;
   onQuantityChange: (productId: string, amount: number) => void;
   onCompleteSale: () => void;
 };
@@ -45,12 +48,20 @@ export function ShopCurrentSale({
   cashierName,
   cart,
   total,
+  cashTendered,
   paymentMethod,
   saving,
   onPaymentMethodChange,
+  onCashTenderedChange,
   onQuantityChange,
   onCompleteSale,
 }: ShopCurrentSaleProps) {
+  const receivedAmount = Number(cashTendered);
+  const hasValidCashTender =
+    cashTendered.trim() !== "" &&
+    Number.isSafeInteger(receivedAmount) &&
+    receivedAmount >= total;
+
   return (
     <Card className="xl:sticky xl:top-5">
       <CardHeader>
@@ -134,10 +145,52 @@ export function ShopCurrentSale({
               </SelectContent>
             </Select>
           </div>
+          {paymentMethod === "Cash" && (
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="shop-cash-tendered">
+                Cash received (KES)
+              </label>
+              <Input
+                id="shop-cash-tendered"
+                type="number"
+                min={total}
+                step={1}
+                inputMode="numeric"
+                value={cashTendered}
+                onChange={(event) => onCashTenderedChange(event.target.value)}
+                placeholder="Enter amount received"
+                aria-describedby="shop-cash-change"
+              />
+              <div id="shop-cash-change" aria-live="polite">
+                {cashTendered.trim() === "" ? (
+                  <p className="text-xs text-muted-foreground">
+                    Enter the cash received to calculate change.
+                  </p>
+                ) : hasValidCashTender ? (
+                  <p className="flex items-center justify-between rounded-md bg-muted px-3 py-2 text-sm">
+                    <span>Change to give</span>
+                    <strong>{formatMoney(receivedAmount - total)}</strong>
+                  </p>
+                ) : Number.isSafeInteger(receivedAmount) ? (
+                  <p className="text-xs text-destructive">
+                    Amount is short by {formatMoney(total - receivedAmount)}.
+                  </p>
+                ) : (
+                  <p className="text-xs text-destructive">
+                    Enter a whole amount in Kenyan shillings.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
           <Button
             className="w-full"
             onClick={onCompleteSale}
-            disabled={!cart.length || saving}
+            disabled={
+              !cart.length ||
+              saving ||
+              (paymentMethod === "Cash" && !hasValidCashTender)
+            }
           >
             <Check aria-hidden="true" />
             {saving ? "Completing sale..." : "Complete sale"}

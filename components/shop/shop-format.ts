@@ -27,6 +27,12 @@ export function downloadReceipt(sale: SaleDto, organizationName: string) {
         )}</td></tr>`,
     )
     .join("");
+  const cashDetails =
+    sale.amountTendered !== undefined && sale.changeDue !== undefined
+      ? `<p>Cash received: ${escapeHtml(
+          formatMoney(sale.amountTendered),
+        )}</p><p>Change to give: ${escapeHtml(formatMoney(sale.changeDue))}</p>`
+      : "";
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -51,6 +57,7 @@ footer{text-align:center;margin-top:22px;font-size:12px}
 <p>Date: ${escapeHtml(formatDateTime(sale.createdAt))}</p>
 <p>Cashier: ${escapeHtml(sale.cashierName)}</p>
 <p>Payment: ${escapeHtml(sale.paymentMethod)}</p>
+${cashDetails}
 </div>
 <table><tbody>${items}</tbody></table>
 <div class="total"><span>Total</span><span>${escapeHtml(

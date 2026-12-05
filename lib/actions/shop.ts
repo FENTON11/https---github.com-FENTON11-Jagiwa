@@ -33,6 +33,12 @@ const stockSchema = z.object({
 
 const saleSchema = z.object({
   paymentMethod: z.enum(["Cash", "Mobile money", "Card"]),
+  amountTendered: z
+    .number()
+    .int()
+    .min(0)
+    .refine(Number.isSafeInteger)
+    .optional(),
   items: z
     .array(
       z.object({
@@ -210,6 +216,24 @@ export async function createSaleAction(
     return { success: false, error: "The sale total is too large." };
   }
 
+  let amountTendered: number | undefined;
+  let changeDue: number | undefined;
+  if (parsed.data.paymentMethod === "Cash") {
+    const received = parsed.data.amountTendered;
+    if (
+      received === undefined ||
+      !Number.isSafeInteger(received) ||
+      received < total
+    ) {
+      return {
+        success: false,
+        error: "Cash received must cover the full sale total.",
+      };
+    }
+    amountTendered = received;
+    changeDue = received - total;
+  }
+
   const decremented: { product: ProductDocument; quantity: number }[] = [];
   const restoreStock = async () => {
     await Promise.all(
@@ -256,6 +280,9 @@ export async function createSaleAction(
     itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
     total,
     profit,
+    ...(amountTendered !== undefined && changeDue !== undefined
+      ? { amountTendered, changeDue }
+      : {}),
     createdAt,
   };
 

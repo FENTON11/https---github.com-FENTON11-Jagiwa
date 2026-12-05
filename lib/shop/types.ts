@@ -39,6 +39,8 @@ export interface SaleDocument {
   itemCount: number;
   total: number;
   profit: number;
+  amountTendered?: number;
+  changeDue?: number;
   createdAt: Date;
 }
 
@@ -64,6 +66,8 @@ export interface SaleDto {
   itemCount: number;
   total: number;
   profit: number;
+  amountTendered?: number;
+  changeDue?: number;
   createdAt: string;
 }
 
