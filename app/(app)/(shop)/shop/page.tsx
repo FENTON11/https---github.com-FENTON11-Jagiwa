@@ -59,7 +59,7 @@ async function ShopWorkspace({ searchParams }: ShopPageProps) {
     redirect(await getWorkspaceHomePath());
   }
 
-  const { dayStart, dayEnd } = getKampalaDayRange(new Date());
+  const { dayStart, dayEnd } = getNaroirobiDateRange(new Date());
   const dashboard = await getShopDashboardData(
     access.organizationId,
     dayStart,
@@ -135,9 +135,9 @@ function AdminOrganizationPicker({
   );
 }
 
-function getKampalaDayRange(date: Date) {
+function getNaroirobiDateRange(date: Date) {
   const dateParts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Kampala",
+    timeZone: "Africa/Nairobi",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
