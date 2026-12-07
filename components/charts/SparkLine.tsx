@@ -5,7 +5,7 @@ import type { ApexOptions } from "apexcharts";
 interface SparkLineProps {
   currentColor: string;
   id: string;
-  type: "Line" | "Column" | "WinLoss";
+  type: "Line" | "Column" | "WinLoss"| "Area";
   height: string;
   width: string;
   data: any[];
