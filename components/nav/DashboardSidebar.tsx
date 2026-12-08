@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Edit,
   Calendar,
+  Kanban,
   LayoutDashboard,
   ShieldCheck,
   ShoppingBag,
@@ -13,6 +15,7 @@ import {
   Gamepad2,
   Store,
   type LucideIcon,
+  
 } from "lucide-react";
 import { AccountType } from "@/typing";
 import { dashboardOrganizationRoles } from "@/lib/roles";
@@ -53,6 +56,8 @@ const dashboardNavigation = [
     title:"APPS",
     items:[
       {title:"Calendar", href:"/calendar", icon:Calendar},
+      {title:"Kanban", href:"/kanban", icon:Kanban},
+      {title:"Editor", href:"/editor", icon:Edit},
     ]
   }
 ];
