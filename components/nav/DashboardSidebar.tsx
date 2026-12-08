@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Calendar,
   LayoutDashboard,
   ShieldCheck,
   ShoppingBag,
@@ -48,6 +49,12 @@ const dashboardNavigation = [
       { title: "Farm", href: "/farm", icon: Tractor },
     ],
   },
+  {
+    title:"APPS",
+    items:[
+      {title:"Calendar", href:"/calendar", icon:Calendar},
+    ]
+  }
 ];
 
 const workspaceItemByRole: Partial<
