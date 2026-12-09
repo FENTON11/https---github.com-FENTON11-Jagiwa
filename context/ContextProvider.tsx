@@ -8,7 +8,6 @@ import {
   useState,
 } from "react";
 import type {
-  ChangeEvent,
   Dispatch,
   ReactNode,
   SetStateAction,
@@ -34,7 +33,7 @@ type StateContextValue = {
   setActiveMenu: Dispatch<SetStateAction<boolean>>;
   setCurrentColor: Dispatch<SetStateAction<string>>;
   setCurrentMode: Dispatch<SetStateAction<string>>;
-  setMode: (event: ChangeEvent<HTMLSelectElement>) => void;
+  setMode: (mode: string) => void;
   setColor: (color: string) => void;
   themeSettings: boolean;
   setThemeSettings: Dispatch<SetStateAction<boolean>>;
@@ -57,8 +56,7 @@ export function ContextProvider({ children }: { children: ReactNode }) {
   const [activeMenu, setActiveMenu] = useState(true);
   const [isClicked, setIsClicked] = useState(initialState);
 
-  const setMode = useCallback((event: ChangeEvent<HTMLSelectElement>) => {
-    const mode = event.target.value;
+  const setMode = useCallback((mode: string) => {
     setCurrentMode(mode);
     window.localStorage.setItem("themeMode", mode);
   }, []);

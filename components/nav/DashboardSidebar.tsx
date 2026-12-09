@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Palette,
   Edit,
   Calendar,
   Kanban,
@@ -58,6 +59,7 @@ const dashboardNavigation = [
       {title:"Calendar", href:"/calendar", icon:Calendar},
       {title:"Kanban", href:"/kanban", icon:Kanban},
       {title:"Editor", href:"/editor", icon:Edit},
+      {title:"Color Picker", href:"/colorpicker", icon:Palette}
     ]
   }
 ];

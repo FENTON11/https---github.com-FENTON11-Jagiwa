@@ -3,9 +3,11 @@ import React, { useEffect } from "react";
 import { AiOutlineMenu } from "react-icons/ai";
 import { RiNotification3Line } from "react-icons/ri";
 import { MdKeyboardArrowDown } from "react-icons/md";
+import { Settings2 } from "lucide-react";
 import avatar from "../../data/avatar.jpg";
 import Notification from "../notification/Notification";
 import UserProfile from "../UserProfile/UserProfile";
+import ThemeSettings from "../ThemeSettings/ThemeSettings";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useStateContext } from "../../context/ContextProvider";
 
@@ -42,6 +44,8 @@ const Navbar = () => {
     currentColor,
     activeMenu,
     setActiveMenu,
+    setThemeSettings,
+    themeSettings,
     handleClick,
     isClicked,
     setScreenSize,
@@ -76,6 +80,12 @@ const Navbar = () => {
       />
       <div className="flex">
         <NavButton
+          title="Theme settings"
+          customFunc={() => setThemeSettings(true)}
+          color={currentColor}
+          icon={<Settings2 />}
+        />
+        <NavButton
           title="Notification"
           dotColor="rgb(254,201,15)"
           customFunc={() => handleClick("notification")}
@@ -99,6 +109,7 @@ const Navbar = () => {
         </div>
         {isClicked.notification && <Notification />}
         {isClicked.userProfile && <UserProfile />}
+        {themeSettings && <ThemeSettings />}
       </div>
     </div>
   );
