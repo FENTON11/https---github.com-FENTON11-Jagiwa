@@ -153,6 +153,15 @@ const SignIn = () => {
               )}
             </div>
 
+            <div className="-mt-2 text-right">
+              <Link
+                href="/forgot-password"
+                className="text-sm text-primary hover:text-primary/80"
+              >
+                Forgot password?
+              </Link>
+            </div>
+
             {/* Submit Button */}
             <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
               <Button

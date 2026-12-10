@@ -46,6 +46,7 @@
     "react-hook-form": "^7.69.0",
     "react-icons": "^5.7.0",
     "recharts": "2.15.4",
+    "resend": "^6.43.1",
     "sonner": "^2.0.7",
     "table": "^6.9.0",
     "tailwind-merge": "^3.4.0",

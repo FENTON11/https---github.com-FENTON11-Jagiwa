@@ -8,6 +8,7 @@ import {
   isAssignableOrganizationRole,
   normalizeAccountType,
 } from "@/lib/roles";
+import { sendPasswordResetEmail } from "@/lib/email";
 
 const client = new MongoClient(process.env.MONGO_URI as string);
 export const database = client.db();
@@ -156,6 +157,9 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     autoSignIn: true,
+    sendResetPassword: async ({ user, url }) => {
+      await sendPasswordResetEmail(user.email, url);
+    },
   },
   socialProviders: {
     github: {

@@ -79,7 +79,12 @@ BETTER_GOOGLE_ID="your-google-client-id.apps"
 BETTER_GOOGLE_SECRET="your-google-client-secret"
 GITHUB_CLIENT_ID="your-github-client-id"
 GITHUB_CLIENT_SECRET="your-github-client-secret"
+RESEND_API_KEY="your-resend-api-key"
+RESEND_FROM_EMAIL="Jagiwa <no-reply@your-verified-domain.com>"
 ```
+
+Password reset emails are sent through Resend. Verify the sender domain in
+Resend and set `RESEND_FROM_EMAIL` to an address permitted by that domain.
 
 ### 3. OAuth Configuration
 
