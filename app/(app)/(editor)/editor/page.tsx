@@ -2,7 +2,13 @@
 "use client";
 
 import Header from "@/components/Header/Header";
+import { listEditorNotesAction, saveEditorNoteAction } from "@/lib/actions/editor";
+import type { EditorNoteDto } from "@/lib/editor/types";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { FileText, Plus, Save } from "lucide-react";
 import React, { useRef, useState, useEffect, useCallback } from "react";
+import { toast } from "sonner";
 
 // ─── Types ────────────────────────────────────────────────────────────
 interface ToolbarButton {
@@ -344,6 +350,14 @@ const toolbarGroups: ToolbarButton[][] = [
   ],
 ];
 
+function formatNoteDate(value: string) {
+  return new Intl.DateTimeFormat("en-KE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Africa/Nairobi",
+  }).format(new Date(value));
+}
+
 // ─── Component ────────────────────────────────────────────────────────
 const Editor = () => {
   const editorRef = useRef<HTMLDivElement>(null);
@@ -354,6 +368,36 @@ const Editor = () => {
   const [showLinkDialog, setShowLinkDialog] = useState<boolean>(false);
   const [linkUrl, setLinkUrl] = useState<string>("");
   const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [notes, setNotes] = useState<EditorNoteDto[]>([]);
+  const [selectedNoteId, setSelectedNoteId] = useState("");
+  const [noteTitle, setNoteTitle] = useState("");
+  const [loadingNotes, setLoadingNotes] = useState(true);
+  const [savingNote, setSavingNote] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadNotes() {
+      try {
+        const result = await listEditorNotesAction();
+        if (!result.success) throw new Error(result.error);
+        if (cancelled) return;
+        setNotes(result.data);
+        setSelectedNoteId(result.data[0]?.id ?? "");
+      } catch (error) {
+        if (!cancelled) {
+          toast.error(
+            error instanceof Error ? error.message : "Your notes could not be loaded.",
+          );
+        }
+      } finally {
+        if (!cancelled) setLoadingNotes(false);
+      }
+    }
+    void loadNotes();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // ─── Track active formatting ──────────────────────────────────────
   const updateActiveCommands = useCallback(() => {
@@ -384,6 +428,14 @@ const Editor = () => {
     setWordCount(words);
     setCharCount(text.length);
   }, []);
+
+  useEffect(() => {
+    if (loadingNotes || !editorRef.current) return;
+    const note = notes.find((item) => item.id === selectedNoteId);
+    editorRef.current.innerHTML = note?.contentHtml ?? "";
+    setNoteTitle(note?.title ?? "");
+    updateCounts();
+  }, [loadingNotes, notes, selectedNoteId, updateCounts]);
 
   // ─── Save caret position whenever selection changes ───────────────
   useEffect(() => {
@@ -468,6 +520,44 @@ const Editor = () => {
     setLinkUrl("");
   };
 
+  async function saveNote() {
+    if (savingNote || loadingNotes) return;
+    setSavingNote(true);
+    const noteId = selectedNoteId || null;
+    try {
+      const result = await saveEditorNoteAction(noteId, {
+        title: noteTitle,
+        contentHtml: editorRef.current?.innerHTML ?? "",
+      });
+      if (!result.success) throw new Error(result.error);
+      setNotes((current) =>
+        [result.data, ...current.filter((note) => note.id !== result.data.id)].sort(
+          (left, right) =>
+            new Date(right.updatedAt).getTime() -
+            new Date(left.updatedAt).getTime(),
+        ),
+      );
+      setSelectedNoteId(result.data.id);
+      setNoteTitle(result.data.title);
+      setSavedAt(new Date().toLocaleTimeString());
+      toast.success(noteId ? "Note updated." : "Draft saved.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "The note could not be saved.",
+      );
+    } finally {
+      setSavingNote(false);
+    }
+  }
+
+  function startNewNote() {
+    setSelectedNoteId("");
+    setNoteTitle("");
+    setSavedAt(null);
+    if (editorRef.current) editorRef.current.innerHTML = "";
+    updateCounts();
+  }
+
   // ─── Keyboard shortcuts ───────────────────────────────────────────
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const isMod = e.ctrlKey || e.metaKey;
@@ -476,6 +566,9 @@ const Editor = () => {
     if (key === "b") {
       e.preventDefault();
       exec("bold");
+    } else if (key === "s") {
+      e.preventDefault();
+      void saveNote();
     } else if (key === "i") {
       e.preventDefault();
       exec("italic");
@@ -491,46 +584,42 @@ const Editor = () => {
     }
   };
 
-  // ─── Save draft ───────────────────────────────────────────────────
-  const saveDraft = () => {
-    if (editorRef.current) {
-      localStorage.setItem("editor-draft", editorRef.current.innerHTML);
-      setSavedAt(new Date().toLocaleTimeString());
-    }
-  };
-
-  // ─── Load draft / welcome content ─────────────────────────────────
-  useEffect(() => {
-    if (!editorRef.current) return;
-    const draft = localStorage.getItem("editor-draft");
-    if (draft) {
-      editorRef.current.innerHTML = draft;
-    } else {
-      editorRef.current.innerHTML =
-        "<h1>Welcome to the Editor</h1>" +
-        "<p>This is a modern, lightweight rich text editor built from scratch. Try the toolbar above - or use keyboard shortcuts like <strong>Ctrl+B</strong> for bold.</p>" +
-        "<h2>Features</h2>" +
-        "<ul>" +
-        "<li>Bold, italic, underline, strikethrough</li>" +
-        "<li>Headings (H1-H3) and paragraphs</li>" +
-        "<li>Bullet and numbered lists</li>" +
-        "<li>Blockquotes and code blocks</li>" +
-        "<li>Links and images</li>" +
-        "</ul>" +
-        "<blockquote>Simplicity is the ultimate sophistication.</blockquote>" +
-        "<p>Happy writing.</p>";
-    }
-    updateCounts();
-  }, [updateCounts]);
-
   return (
     <div className="m-2 md:m-10 mt-24 p-2 md:p-10 bg-white rounded-3xl">
       <Header category="App" title="Editor" />
 
-      <div className="mt-6 max-w-4xl mx-auto">
-        <div className="border border-gray-200 rounded-2xl overflow-hidden shadow-sm bg-white">
+      <div className="mx-auto mt-6 max-w-7xl">
+        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-gray-200 p-4">
+            <div className="min-w-0 flex-1">
+              <label
+                htmlFor="note-title"
+                className="mb-2 block text-sm font-medium text-gray-700"
+              >
+                Note title
+              </label>
+              <Input
+                id="note-title"
+                value={noteTitle}
+                onChange={(event) => setNoteTitle(event.target.value)}
+                placeholder="Give your note a title"
+                maxLength={120}
+                disabled={loadingNotes || savingNote}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={startNewNote}
+              disabled={loadingNotes || savingNote}
+            >
+              <Plus aria-hidden="true" />
+              New draft
+            </Button>
+          </div>
+
           {/* ─── Toolbar ─── */}
-          <div className="flex flex-wrap items-center gap-1 px-3 py-2 border-b border-gray-200 bg-gray-50/70">
+          <div className="flex flex-wrap items-center gap-1 border-b border-gray-200 bg-gray-50/70 px-3 py-2">
             {toolbarGroups.map((group, gi) => (
               <React.Fragment key={gi}>
                 <div className="flex items-center gap-0.5">
@@ -540,6 +629,7 @@ const Editor = () => {
                       <button
                         key={btn.id}
                         type="button"
+                        disabled={loadingNotes || savingNote}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => exec(btn.command, btn.value)}
                         title={
@@ -548,7 +638,7 @@ const Editor = () => {
                             : btn.label
                         }
                         className={
-                          "w-8 h-8 flex items-center justify-center rounded-lg text-gray-600 hover:bg-white hover:text-gray-900 hover:shadow-sm transition " +
+                          "flex h-8 w-8 items-center justify-center rounded-lg text-gray-600 transition hover:bg-white hover:text-gray-900 hover:shadow-sm " +
                           (isActive
                             ? "bg-white text-blue-600 shadow-sm ring-1 ring-blue-200"
                             : "")
@@ -562,7 +652,7 @@ const Editor = () => {
                   })}
                 </div>
                 {gi < toolbarGroups.length - 1 && (
-                  <div className="w-px h-6 bg-gray-300 mx-1" />
+                  <div className="mx-1 h-6 w-px bg-gray-300" />
                 )}
               </React.Fragment>
             ))}
@@ -571,39 +661,96 @@ const Editor = () => {
           {/* ─── Editable area ─── */}
           <div
             ref={editorRef}
-            contentEditable
+            contentEditable={!loadingNotes && !savingNote}
             suppressContentEditableWarning
             onInput={updateCounts}
             onKeyUp={updateActiveCommands}
             onMouseUp={updateActiveCommands}
             onKeyDown={handleKeyDown}
-            className="editor-content px-6 py-5 min-h-[420px] max-h-[600px] overflow-y-auto focus:outline-none text-gray-800 leading-relaxed"
+            className="editor-content min-h-[420px] max-h-[600px] overflow-y-auto px-6 py-5 leading-relaxed text-gray-800 focus:outline-none"
             role="textbox"
             aria-multiline="true"
             aria-label="Rich text editor"
+            aria-busy={loadingNotes || savingNote}
           />
 
           {/* ─── Footer ─── */}
-          <div className="flex items-center justify-between px-4 py-2 border-t border-gray-200 bg-gray-50/70 text-xs text-gray-500">
-            <div className="flex items-center gap-4">
+          <div className="flex items-center justify-between gap-3 border-t border-gray-200 bg-gray-50/70 px-4 py-2 text-xs text-gray-500">
+            <div className="flex flex-wrap items-center gap-3">
               <span>{wordCount} words</span>
-              <span className="w-px h-3 bg-gray-300" />
+              <span className="h-3 w-px bg-gray-300" />
               <span>{charCount} chars</span>
               {savedAt && (
                 <>
-                  <span className="w-px h-3 bg-gray-300" />
+                  <span className="h-3 w-px bg-gray-300" />
                   <span className="text-green-600">Saved at {savedAt}</span>
                 </>
               )}
             </div>
-            <button
-              onClick={saveDraft}
-              className="px-3 py-1.5 rounded-lg text-blue-600 border border-blue-200 hover:bg-blue-50 font-medium transition"
+            <Button
+              type="button"
+              onClick={() => void saveNote()}
+              disabled={loadingNotes || savingNote || !noteTitle.trim()}
             >
-              Save draft
-            </button>
+              <Save aria-hidden="true" />
+              {savingNote
+                ? "Saving..."
+                : selectedNoteId
+                  ? "Save changes"
+                  : "Save draft"}
+            </Button>
           </div>
         </div>
+
+        <section className="mt-6">
+          <div className="mb-3">
+            <h2 className="text-lg font-semibold text-gray-900">Saved notes</h2>
+            <p className="mt-1 text-sm text-gray-500">
+              Select a note to open it in the editor.
+            </p>
+          </div>
+          {loadingNotes ? (
+            <p className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-gray-500">
+              Loading notes...
+            </p>
+          ) : notes.length ? (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {notes.map((note) => (
+                <button
+                  key={note.id}
+                  type="button"
+                  disabled={savingNote}
+                  onClick={() => {
+                    setSelectedNoteId(note.id);
+                    setSavedAt(null);
+                  }}
+                  className={`rounded-xl border p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/50 ${
+                    selectedNoteId === note.id
+                      ? "border-blue-400 bg-blue-50"
+                      : "border-gray-200 bg-white"
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <FileText
+                      className="size-4 shrink-0 text-blue-600"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate font-medium text-gray-900">
+                      {note.title}
+                    </span>
+                  </span>
+                  <span className="mt-2 block text-xs text-gray-500">
+                    Updated {formatNoteDate(note.updatedAt)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-gray-500">
+              No notes saved yet. Write a note above and select Save draft.
+            </p>
+          )}
+        </section>
       </div>
 
       {/* ─── Link dialog ─── */}
