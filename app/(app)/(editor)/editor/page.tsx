@@ -6,7 +6,7 @@ import { listEditorNotesAction, saveEditorNoteAction } from "@/lib/actions/edito
 import type { EditorNoteDto } from "@/lib/editor/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FileText, Plus, Save } from "lucide-react";
+import { FileText, Plus, Save, Search } from "lucide-react";
 import React, { useRef, useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 
@@ -358,6 +358,19 @@ function formatNoteDate(value: string) {
   }).format(new Date(value));
 }
 
+function getNoteSearchText(value: string) {
+  return value
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 // ─── Component ────────────────────────────────────────────────────────
 const Editor = () => {
   const editorRef = useRef<HTMLDivElement>(null);
@@ -373,6 +386,12 @@ const Editor = () => {
   const [noteTitle, setNoteTitle] = useState("");
   const [loadingNotes, setLoadingNotes] = useState(true);
   const [savingNote, setSavingNote] = useState(false);
+  const [noteSearch, setNoteSearch] = useState("");
+  const filteredNotes = notes.filter((note) =>
+    `${note.title} ${getNoteSearchText(note.contentHtml)}`
+      .toLowerCase()
+      .includes(noteSearch.trim().toLowerCase()),
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -703,19 +722,37 @@ const Editor = () => {
         </div>
 
         <section className="mt-6">
-          <div className="mb-3">
-            <h2 className="text-lg font-semibold text-gray-900">Saved notes</h2>
-            <p className="mt-1 text-sm text-gray-500">
-              Select a note to open it in the editor.
-            </p>
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold text-gray-900">Saved notes</h2>
+              <p className="mt-1 text-sm text-gray-500">
+                Select a note to open it in the editor.
+              </p>
+            </div>
+            {notes.length > 0 && (
+              <div className="relative w-full sm:max-w-sm">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  aria-label="Search saved notes"
+                  placeholder="Search notes by title or content"
+                  value={noteSearch}
+                  onChange={(event) => setNoteSearch(event.target.value)}
+                  className="pl-9"
+                />
+              </div>
+            )}
           </div>
           {loadingNotes ? (
             <p className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-gray-500">
               Loading notes...
             </p>
-          ) : notes.length ? (
+          ) : filteredNotes.length ? (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {notes.map((note) => (
+              {filteredNotes.map((note) => (
                 <button
                   key={note.id}
                   type="button"
@@ -745,6 +782,10 @@ const Editor = () => {
                 </button>
               ))}
             </div>
+          ) : notes.length ? (
+            <p className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-gray-500">
+              No saved notes match &quot;{noteSearch}&quot;.
+            </p>
           ) : (
             <p className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-gray-500">
               No notes saved yet. Write a note above and select Save draft.
