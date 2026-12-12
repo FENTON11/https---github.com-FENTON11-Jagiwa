@@ -24,16 +24,9 @@ export default async function RootLayout({
     normalizeAccountType(session.user.accountType);
   const canCreateOrganization =
     normalizeAccountType(session.user.accountType) === AccountType.OWNER;
-  const organizations = organizationContext
-    ? canCreateOrganization
-      ? organizationContext.organizations.map(({ id, name }) => ({ id, name }))
-      : [
-          {
-            id: organizationContext.organizationId,
-            name: organizationContext.organization.name,
-          },
-        ]
-    : [];
+  const organizations =
+    organizationContext?.organizations.map(({ id, name }) => ({ id, name })) ??
+    [];
   const cookieStore = await cookies();
   const defaultOpen = cookieStore.get("sidebar_state")?.value === "true";
   return (
