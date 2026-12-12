@@ -1,117 +1,149 @@
-'use client';
-import React, { useEffect } from "react";
-import { AiOutlineMenu } from "react-icons/ai";
-import { RiNotification3Line } from "react-icons/ri";
-import { MdKeyboardArrowDown } from "react-icons/md";
-import { Settings2 } from "lucide-react";
-import avatar from "../../data/avatar.jpg";
+"use client";
+
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { SidebarTrigger } from "@/components/ui/sidebar";
+import { logout } from "@/lib/actions/auth";
+import { useStateContext } from "@/context/ContextProvider";
+import {
+  Bell,
+  ChevronDown,
+  Settings2,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
+import { toast } from "sonner";
 import Notification from "../notification/Notification";
-import UserProfile from "../UserProfile/UserProfile";
 import ThemeSettings from "../ThemeSettings/ThemeSettings";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useStateContext } from "../../context/ContextProvider";
+import UserProfile from "../UserProfile/UserProfile";
 
-const NavButton = ({
-  title,
-  customFunc,
-  icon,
-  color,
-  dotColor,
-}: {
-  title: string;
-  customFunc: () => void;
-  icon: React.ReactNode;
-  color: string;
-  dotColor?: string;
-}) => (
-  <button
-    type="button"
-    title={title}
-    onClick={customFunc}
-    style={{ color }}
-    className="relative text-xl rounded-full p-3 hover:bg-light-gray"
-  >
-    <span
-      style={{ background: dotColor }}
-      className="absolute inline-flex rounded-full h-2 w-2 right-2 top-2"
-    />
-    {icon}
-  </button>
-);
+type DashboardUser = {
+  name: string | null;
+  email: string;
+  image: string | null;
+  role: string;
+};
 
-const Navbar = () => {
+function getInitials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+}
+
+export default function DashboardTopnav({ user }: { user: DashboardUser }) {
   const {
     currentColor,
-    activeMenu,
-    setActiveMenu,
     setThemeSettings,
     themeSettings,
     handleClick,
     isClicked,
-    setScreenSize,
-    screenSize,
+    initialState,
+    setIsClicked,
   } = useStateContext();
+  const router = useRouter();
+  const [isLoggingOut, startLogout] = useTransition();
+  const displayName = user.name?.trim() || user.email.split("@")[0] || "User";
 
-  useEffect(() => {
-    const handleResize = () => setScreenSize(window.innerWidth);
-
-    window.addEventListener("resize", handleResize);
-
-    handleResize();
-
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  useEffect(() => {
-    if (screenSize !== undefined && screenSize <= 900) {
-      setActiveMenu(false);
-    } else {
-      setActiveMenu(true);
-    }
-  }, [screenSize]);
+  const handleLogout = () => {
+    startLogout(async () => {
+      try {
+        await logout();
+        router.replace("/sign-in");
+        router.refresh();
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : "Unable to log out.",
+        );
+      }
+    });
+  };
 
   return (
-    <div className="flex justify-between p-2 md:mx-6 relative">
-      <NavButton
-        title="Menu"
-        customFunc={() => setActiveMenu((prevActiveMenu) => !prevActiveMenu)}
-        color="blue"
-        icon={<AiOutlineMenu />}
+    <header className="relative z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/95 px-3 backdrop-blur md:px-6">
+      <SidebarTrigger
+        className="size-9"
+        aria-label="Expand or collapse sidebar"
       />
-      <div className="flex">
-        <NavButton
+
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="rounded-full"
+          style={{ color: currentColor }}
+          aria-label="Open theme settings"
           title="Theme settings"
-          customFunc={() => setThemeSettings(true)}
-          color={currentColor}
-          icon={<Settings2 />}
-        />
-        <NavButton
-          title="Notification"
-          dotColor="rgb(254,201,15)"
-          customFunc={() => handleClick("notification")}
-          color={currentColor}
-          icon={<RiNotification3Line />}
-        />
-        <div
-          title="Profile"
-          className="flex items-center gap-2 cursor-pointer p-1 hover:bg-light-gray rounded-lg"
-          onClick={() => handleClick("userProfile")}
+          onClick={() => setThemeSettings(true)}
         >
-          <Avatar>
-            <AvatarImage src={avatar.src} alt="user-profile" />
-            <AvatarFallback>CN</AvatarFallback>
+          <Settings2 className="size-5" />
+        </Button>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="relative rounded-full"
+          style={{ color: currentColor }}
+          aria-label="Open notifications"
+          title="Notifications"
+          onClick={() => handleClick("notification")}
+        >
+          <span className="absolute right-2 top-2 size-2 rounded-full bg-amber-400" />
+          <Bell className="size-5" aria-hidden="true" />
+        </Button>
+
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-auto gap-2 rounded-full p-1.5 sm:pr-3"
+          disabled={isLoggingOut}
+          aria-label="Open user profile"
+          aria-expanded={isClicked.userProfile}
+          onClick={() =>
+            setIsClicked((current) =>
+              current.userProfile
+                ? initialState
+                : { ...initialState, userProfile: true },
+            )
+          }
+        >
+          <Avatar className="size-9">
+            <AvatarImage src={user.image ?? undefined} alt={displayName} />
+            <AvatarFallback>{getInitials(displayName) || "U"}</AvatarFallback>
           </Avatar>
-          <p>
-            <span className="text-gray-400 text-14">Hi,</span>{" "}
-            <span className="text-gray-400 font-bold ml-1 text-14">John</span>
-          </p>
-          <MdKeyboardArrowDown className="text-gray-400 text-14" />
-        </div>
-        {isClicked.notification && <Notification />}
-        {isClicked.userProfile && <UserProfile />}
-        {themeSettings && <ThemeSettings />}
+          <span className="hidden min-w-0 text-left sm:block">
+            <span className="block max-w-36 truncate text-sm font-medium text-foreground">
+              Hi, {displayName}
+            </span>
+            <span className="block max-w-36 truncate text-xs text-muted-foreground">
+              {user.email}
+            </span>
+          </span>
+          <ChevronDown
+            className="hidden size-4 text-muted-foreground sm:block"
+            aria-hidden="true"
+          />
+        </Button>
       </div>
-    </div>
+
+      {isClicked.notification && <Notification />}
+      {isClicked.userProfile && (
+        <UserProfile
+          user={user}
+          onClose={() => setIsClicked(initialState)}
+          onLogout={handleLogout}
+          isLoggingOut={isLoggingOut}
+        />
+      )}
+      {themeSettings && <ThemeSettings />}
+    </header>
   );
-};
-export default Navbar;
+}

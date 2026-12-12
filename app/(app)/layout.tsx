@@ -43,7 +43,16 @@ export default async function RootLayout({
         canCreateOrganization={canCreateOrganization}
       />
       <main className="w-full">
-        <Navbar />
+        <Navbar
+          user={{
+            name: session.user.name,
+            email: session.user.email,
+            image: session.user.image ?? null,
+            role:
+              organizationContext?.role ??
+              normalizeAccountType(session.user.accountType),
+          }}
+        />
         <div className="px-4">{children}</div>
       </main>
     </SidebarProvider>
