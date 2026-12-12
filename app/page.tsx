@@ -138,7 +138,7 @@ export default function HomePage() {
               href="/sign-up"
               className="inline-flex items-center gap-2 rounded-lg bg-brand-accent px-4 py-3 text-[16px] font-semibold text-brand-accent-foreground shadow-[0_8px_20px_-10px_rgba(255,103,47,0.8)] transition hover:-translate-y-0.5 hover:bg-brand-accent-hover"
             >
-              Start free 14 days <ArrowRight className="h-4 w-4" />
+              Get started <ArrowRight className="h-4 w-4" />
             </Link>
             <a
               href="#features"
@@ -502,7 +502,7 @@ export default function HomePage() {
               href="/sign-up"
               className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-[15px] font-semibold text-primary-foreground transition hover:bg-primary/90"
             >
-              Start free trial <ArrowRight className="h-3 w-3" />
+              Start Started <ArrowRight className="h-3 w-3" />
             </Link>
             <p className="mt-3 text-center text-[14px] text-muted-foreground">
               Multi-branch? ₦10,000 for 5 shops.
@@ -560,13 +560,13 @@ export default function HomePage() {
           <div className="rounded-xl bg-primary-foreground/10 p-3.5">
             <p className="text-[14px] font-semibold">Get shop tips monthly</p>
             <p className="mt-1 text-[14px] text-primary-foreground/70">
-              Start your free trial and explore Jagiwa for your shop.
+              Explore Jagiwa for your shop.
             </p>
             <Link
               href="/sign-up"
               className="mt-3 flex w-full items-center justify-center rounded bg-brand-accent px-3 py-2 text-[14px] font-semibold text-brand-accent-foreground transition hover:bg-brand-accent-hover"
             >
-              Start free trial
+              Get Started
             </Link>
           </div>
         </div>

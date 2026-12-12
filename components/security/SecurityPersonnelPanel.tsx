@@ -75,6 +75,7 @@ export function SecurityPersonnelPanel({
     const input = {
       name: String(formData.get("name") ?? ""),
       nationalId: String(formData.get("nationalId") ?? ""),
+      phone: String(formData.get("phone") ?? ""),
     };
     try {
       const result = editingOfficer
@@ -145,6 +146,7 @@ export function SecurityPersonnelPanel({
                 <TableRow className="text-xs uppercase text-muted-foreground">
                   <TableHead>Officer</TableHead>
                   <TableHead>National ID</TableHead>
+                  <TableHead>Phone number</TableHead>
                   <TableHead>Added</TableHead>
                   <TableHead className="w-28 text-right">Actions</TableHead>
                 </TableRow>
@@ -154,6 +156,7 @@ export function SecurityPersonnelPanel({
                   <TableRow key={officer.id}>
                     <TableCell className="font-medium">{officer.name}</TableCell>
                     <TableCell>{officer.nationalId}</TableCell>
+                    <TableCell>{officer.phone || "—"}</TableCell>
                     <TableCell>
                       {new Intl.DateTimeFormat("en-KE", {
                         dateStyle: "medium",
@@ -231,6 +234,19 @@ export function SecurityPersonnelPanel({
                 minLength={2}
                 maxLength={100}
                 defaultValue={editingOfficer?.name}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="security-officer-phone">Phone number</Label>
+              <Input
+                id="security-officer-phone"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                maxLength={25}
+                placeholder="e.g. +254 712 345 678"
+                defaultValue={editingOfficer?.phone || "+254"}
                 required
               />
             </div>

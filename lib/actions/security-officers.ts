@@ -3,6 +3,7 @@
 import { MongoServerError, ObjectId } from "mongodb";
 import { z } from "zod";
 import { getSecurityAccess } from "@/lib/security/access";
+import { normalizeKenyanPhoneNumber } from "@/lib/phone";
 import {
   ensureSecurityIndexes,
   securityOfficersCollection,
@@ -20,6 +21,13 @@ const officerSchema = z.object({
     .max(30)
     .regex(/^[A-Za-z0-9][A-Za-z0-9 /-]*$/)
     .refine((value) => value.replace(/\s+/g, "").length >= 3),
+  phone: z
+    .string()
+    .trim()
+    .min(1)
+    .max(25)
+    .transform((value) => normalizeKenyanPhoneNumber(value) ?? "")
+    .refine((value) => value.length > 0),
 });
 
 const idSchema = z.string().refine(ObjectId.isValid);
@@ -38,7 +46,11 @@ export async function createSecurityOfficerAction(
 ): Promise<SecurityActionResult<SecurityOfficerDto>> {
   const parsed = officerSchema.safeParse(input);
   if (!parsed.success) {
-    return { success: false, error: "Enter a valid officer name and ID number." };
+    return {
+      success: false,
+      error:
+        "Enter a valid officer name and ID number, and a valid Kenyan phone number.",
+    };
   }
   const access = await getSecurityAccess(requestedOrganizationId);
   if (!access) {
@@ -52,6 +64,7 @@ export async function createSecurityOfficerAction(
     organizationId: access.organizationId,
     name: parsed.data.name,
     nationalId: normalizeNationalId(parsed.data.nationalId),
+    phone: parsed.data.phone,
     createdAt: now,
     updatedAt: now,
   };
@@ -77,7 +90,11 @@ export async function updateSecurityOfficerAction(
   const parsedId = idSchema.safeParse(officerId);
   const parsedOfficer = officerSchema.safeParse(input);
   if (!parsedId.success || !parsedOfficer.success) {
-    return { success: false, error: "Enter a valid officer name and ID number." };
+    return {
+      success: false,
+      error:
+        "Enter a valid officer name and ID number, and a valid Kenyan phone number.",
+    };
   }
   const access = await getSecurityAccess(requestedOrganizationId);
   if (!access) {
@@ -93,6 +110,7 @@ export async function updateSecurityOfficerAction(
         $set: {
           name: parsedOfficer.data.name,
           nationalId: normalizeNationalId(parsedOfficer.data.nationalId),
+          phone: parsedOfficer.data.phone,
           updatedAt: new Date(),
         },
       },

@@ -61,6 +61,7 @@ export function toSecurityOfficerDto(
     id: officer._id.toHexString(),
     name: officer.name,
     nationalId: officer.nationalId,
+    phone: officer.phone ?? "",
     createdAt: officer.createdAt.toISOString(),
   };
 }

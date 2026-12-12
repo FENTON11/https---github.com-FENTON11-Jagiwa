@@ -9,6 +9,7 @@ export interface FarmWorkerDocument {
   organizationId: string;
   name: string;
   nationalId: string;
+  phone?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -17,6 +18,7 @@ export interface FarmWorkerDto {
   id: string;
   name: string;
   nationalId: string;
+  phone: string;
   createdAt: string;
   updatedAt: string;
 }

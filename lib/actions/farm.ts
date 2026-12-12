@@ -4,6 +4,7 @@ import { MongoServerError, ObjectId } from "mongodb";
 import { z } from "zod";
 import { AccountType } from "@/typing";
 import { getFarmAccess } from "@/lib/farm/access";
+import { normalizeKenyanPhoneNumber } from "@/lib/phone";
 import {
   ensureFarmIndexes,
   farmAttendanceCollection,
@@ -28,6 +29,13 @@ const workerSchema = z.object({
     .min(3)
     .max(30)
     .regex(/^[A-Za-z0-9][A-Za-z0-9 /-]*$/),
+  phone: z
+    .string()
+    .trim()
+    .min(1)
+    .max(25)
+    .transform((value) => normalizeKenyanPhoneNumber(value) ?? "")
+    .refine((value) => value.length > 0),
 });
 
 const requestSchema = z.object({
@@ -93,7 +101,11 @@ export async function createFarmWorkerAction(
 ): Promise<FarmActionResult<FarmWorkerDto>> {
   const parsed = workerSchema.safeParse(input);
   if (!parsed.success) {
-    return { success: false, error: "Enter a valid worker name and ID number." };
+    return {
+      success: false,
+      error:
+        "Enter a valid worker name and ID number, and a valid Kenyan phone number.",
+    };
   }
   const access = await getFarmAccess(requestedOrganizationId);
   if (!access) {
@@ -107,6 +119,7 @@ export async function createFarmWorkerAction(
     organizationId: access.organizationId,
     name: parsed.data.name,
     nationalId: normalizeNationalId(parsed.data.nationalId),
+    phone: parsed.data.phone,
     createdAt: now,
     updatedAt: now,
   };
@@ -132,7 +145,11 @@ export async function updateFarmWorkerAction(
   const parsedId = workerIdSchema.safeParse(workerId);
   const parsedWorker = workerSchema.safeParse(input);
   if (!parsedId.success || !parsedWorker.success) {
-    return { success: false, error: "Enter a valid worker name and ID number." };
+    return {
+      success: false,
+      error:
+        "Enter a valid worker name and ID number, and a valid Kenyan phone number.",
+    };
   }
   const access = await getFarmAccess(requestedOrganizationId);
   if (!access) {
@@ -148,6 +165,7 @@ export async function updateFarmWorkerAction(
         $set: {
           name: parsedWorker.data.name,
           nationalId: normalizeNationalId(parsedWorker.data.nationalId),
+          phone: parsedWorker.data.phone,
           updatedAt: new Date(),
         },
       },

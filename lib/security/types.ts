@@ -14,6 +14,7 @@ export interface SecurityOfficerDocument {
   organizationId: string;
   name: string;
   nationalId: string;
+  phone?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -22,6 +23,7 @@ export interface SecurityOfficerDto {
   id: string;
   name: string;
   nationalId: string;
+  phone: string;
   createdAt: string;
 }
 

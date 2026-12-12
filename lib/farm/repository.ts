@@ -62,6 +62,7 @@ export function toFarmWorkerDto(worker: FarmWorkerDocument): FarmWorkerDto {
     id: worker._id.toHexString(),
     name: worker.name,
     nationalId: worker.nationalId,
+    phone: worker.phone ?? "",
     createdAt: worker.createdAt.toISOString(),
     updatedAt: worker.updatedAt.toISOString(),
   };

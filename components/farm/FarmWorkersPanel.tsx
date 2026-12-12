@@ -77,6 +77,7 @@ export function FarmWorkersPanel({
     const input = {
       name: String(formData.get("name") ?? ""),
       nationalId: String(formData.get("nationalId") ?? ""),
+      phone: String(formData.get("phone") ?? ""),
     };
 
     try {
@@ -146,6 +147,7 @@ export function FarmWorkersPanel({
                 <TableRow className="text-xs uppercase text-muted-foreground">
                   <TableHead>Worker name</TableHead>
                   <TableHead>National ID number</TableHead>
+                  <TableHead>Phone number</TableHead>
                   <TableHead>Added</TableHead>
                   <TableHead className="w-28 text-right">Actions</TableHead>
                 </TableRow>
@@ -155,6 +157,7 @@ export function FarmWorkersPanel({
                   <TableRow key={worker.id}>
                     <TableCell className="font-medium">{worker.name}</TableCell>
                     <TableCell>{worker.nationalId}</TableCell>
+                    <TableCell>{worker.phone || "—"}</TableCell>
                     <TableCell>
                       {new Intl.DateTimeFormat("en-KE", {
                         dateStyle: "medium",
@@ -215,7 +218,7 @@ export function FarmWorkersPanel({
               {editingWorker ? "Edit farm worker" : "Add farm worker"}
             </DialogTitle>
             <DialogDescription>
-              Record the worker’s name and national ID number.
+              Record the worker’s name, national ID number, and phone number.
             </DialogDescription>
           </DialogHeader>
           <form
@@ -232,6 +235,19 @@ export function FarmWorkersPanel({
                 minLength={2}
                 maxLength={100}
                 defaultValue={editingWorker?.name}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="farm-worker-phone">Phone number</Label>
+              <Input
+                id="farm-worker-phone"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                maxLength={25}
+                placeholder="e.g. +254 712 345 678"
+                defaultValue={editingWorker?.phone || "+254"}
                 required
               />
             </div>
