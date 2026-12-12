@@ -8,6 +8,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { DataTableSkeleton } from "@/components/skeletons/dataSkeleton";
+import { OrganizationMemberActions } from "@/components/user/OrganizationMemberActions";
 import { UserManagementTable } from "@/components/user/UserManagementTable";
 import { listAllUsers } from "@/lib/actions/auth";
 import { listOrganizationsForUserManagement } from "@/lib/actions/organization-users";
@@ -15,7 +16,7 @@ import {
   getActiveOrganizationContext,
   requireDashboardAccess,
 } from "@/lib/auth/access";
-import { normalizeAccountType } from "@/lib/roles";
+import { dashboardOrganizationRoles, normalizeAccountType } from "@/lib/roles";
 import { AccountType, AuthRole } from "@/typing";
 import { ArrowRight, Mail, UsersRound } from "lucide-react";
 import Link from "next/link";
@@ -64,6 +65,10 @@ const Users = async () => {
 
   const members = organizationContext.organization.members;
   const currentUserId = session.user.id;
+  const canManageRoles = dashboardOrganizationRoles.includes(
+    organizationContext.role,
+  );
+  const canRemoveMembers = organizationContext.role === AccountType.OWNER;
 
   return (
     <div className="space-y-6">
@@ -130,18 +135,35 @@ const Users = async () => {
                     </p>
                   </div>
                 </CardHeader>
-                <CardContent className="flex items-center justify-between gap-3">
-                  <Badge
-                    variant={role === AccountType.OWNER ? "default" : "secondary"}
-                    className="capitalize"
-                  >
-                    {roleLabel}
-                  </Badge>
-                  {isCurrentUser && (
-                    <span className="text-xs font-medium text-muted-foreground">
-                      You
-                    </span>
-                  )}
+                <CardContent className="space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <Badge
+                      variant={role === AccountType.OWNER ? "default" : "secondary"}
+                      className="capitalize"
+                    >
+                      {roleLabel}
+                    </Badge>
+                    {isCurrentUser && (
+                      <span className="text-xs font-medium text-muted-foreground">
+                        You
+                      </span>
+                    )}
+                  </div>
+                  <OrganizationMemberActions
+                    userId={member.userId}
+                    email={member.user.email}
+                    role={role}
+                    canUpdateRole={
+                      canManageRoles &&
+                      !isCurrentUser &&
+                      role !== AccountType.OWNER
+                    }
+                    canRemove={
+                      canRemoveMembers &&
+                      !isCurrentUser &&
+                      role !== AccountType.OWNER
+                    }
+                  />
                 </CardContent>
               </Card>
             );

@@ -5,6 +5,7 @@ import { getActiveOrganizationContext, getCurrentSession } from "@/lib/auth/acce
 import {
   dashboardOrganizationRoles,
   isAssignableOrganizationRole,
+  normalizeAccountType,
 } from "@/lib/roles";
 import { signupSchema } from "@/schema/auth";
 import { AccountType, AuthRole } from "@/typing";
@@ -76,6 +77,39 @@ export async function createOrganizationUser(
   }
 
   return { userId: user.id };
+}
+
+export async function removeOrganizationMember(userId: string) {
+  const session = await getCurrentSession();
+  if (!session) {
+    throw new Error("Sign in to manage organization members.");
+  }
+
+  const organizationContext = await getActiveOrganizationContext(session);
+  if (organizationContext?.role !== AccountType.OWNER) {
+    throw new Error("Only the organization owner can remove members.");
+  }
+
+  const member = organizationContext.organization.members.find(
+    (organizationMember) => organizationMember.userId === userId,
+  );
+  if (!member) {
+    throw new Error("This user is not a member of the active organization.");
+  }
+  if (
+    member.userId === session.user.id ||
+    normalizeAccountType(member.role) === AccountType.OWNER
+  ) {
+    throw new Error("The organization owner cannot be removed.");
+  }
+
+  await auth.api.removeMember({
+    body: {
+      memberIdOrEmail: member.id,
+      organizationId: organizationContext.organizationId,
+    },
+    headers: await headers(),
+  });
 }
 
 export type OrganizationOption = { id: string; name: string };
