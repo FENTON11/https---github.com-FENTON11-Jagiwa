@@ -61,6 +61,14 @@ const dashboardNavigation = [
       {title:"Editor", href:"/editor", icon:Edit},
       {title:"Color Picker", href:"/colorpicker", icon:Palette}
     ]
+  },
+  {
+    title: "CHARTS",
+    items: [
+      { title: "Line", href: "/charts/line", icon: LayoutDashboard },
+      { title: "Area", href: "/charts/area", icon: LayoutDashboard },
+      { title: "Bar", href: "/charts/bar", icon: LayoutDashboard },
+    ]
   }
 ];
 
