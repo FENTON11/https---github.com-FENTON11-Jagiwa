@@ -15,6 +15,10 @@ import {
   UserPlus,
   Gamepad2,
   Store,
+  ChartLine,
+  PieChart,
+  BarChart2,
+  Sprout,
   type LucideIcon,
   
 } from "lucide-react";
@@ -33,6 +37,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
   useSidebar,
+  
 } from "@/components/ui/sidebar";
 
 const dashboardNavigation = [
@@ -54,22 +59,15 @@ const dashboardNavigation = [
     ],
   },
   {
-    title:"APPS",
+    title:"Business Analytics",
     items:[
-      {title:"Calendar", href:"/calendar", icon:Calendar},
-      {title:"Kanban", href:"/kanban", icon:Kanban},
-      {title:"Editor", href:"/editor", icon:Edit},
-      {title:"Color Picker", href:"/colorpicker", icon:Palette}
+      {title:"Shop", href:"/shopanalytics", icon:ShoppingBag},
+      {title:"Farm", href:"/farmanalytics", icon:Sprout},
+      {title:"Gaming", href:"/gaminganalytics", icon:Gamepad2},
+      {title:"Security", href:"/securityanalytics", icon:ShieldCheck}
     ]
   },
-  {
-    title: "CHARTS",
-    items: [
-      { title: "Line", href: "/charts/line", icon: LayoutDashboard },
-      { title: "Area", href: "/charts/area", icon: LayoutDashboard },
-      { title: "Bar", href: "/charts/bar", icon: LayoutDashboard },
-    ]
-  }
+ 
 ];
 
 const workspaceItemByRole: Partial<
