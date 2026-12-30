@@ -134,7 +134,9 @@ export default function DashboardTopnav({ user }: { user: DashboardUser }) {
         </Button>
       </div>
 
-      {isClicked.notification && <Notification />}
+      {isClicked.notification && (
+        <Notification onClose={() => setIsClicked(initialState)} />
+      )}
       {isClicked.userProfile && (
         <UserProfile
           user={user}
