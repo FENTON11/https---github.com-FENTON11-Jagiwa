@@ -52,7 +52,7 @@ export function ShopReceiptDialog({
                   <div>
                     <p className="font-medium">{item.name}</p>
                     <p className="text-muted-foreground">
-                      {item.quantity} × {formatMoney(item.sellingPrice)}
+                      {item.sku} · {item.quantity} × {formatMoney(item.sellingPrice)}
                     </p>
                   </div>
                   <span className="font-medium">

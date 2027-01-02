@@ -79,7 +79,7 @@ export function ShopCurrentSale({
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{product.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {formatMoney(product.sellingPrice)} each
+                    {product.sku} · {formatMoney(product.sellingPrice)} each
                   </p>
                 </div>
                 <div className="flex items-center gap-1">

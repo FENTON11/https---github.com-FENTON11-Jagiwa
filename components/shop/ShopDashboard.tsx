@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  createRestockAction,
   createSaleAction,
   updateProductStockAction,
 } from "@/lib/actions/shop";
@@ -83,9 +84,16 @@ export default function ShopDashboard({
   );
   const [savingStockId, setSavingStockId] = useState<string | null>(null);
   const [restockProductId, setRestockProductId] = useState(
-    initialProducts[0]?.id ?? "",
+    initialProducts[0]?.catalogProductId ?? "",
   );
   const [restockQuantity, setRestockQuantity] = useState("1");
+  const [restockPurchasePrice, setRestockPurchasePrice] = useState(
+    String(initialProducts[0]?.purchasePrice ?? 0),
+  );
+  const [restockSellingPrice, setRestockSellingPrice] = useState(
+    String(initialProducts[0]?.sellingPrice ?? 1),
+  );
+  const [isSavingRestock, setIsSavingRestock] = useState(false);
   const [restockLines, setRestockLines] = useState<RestockLine[]>([]);
   const [receipt, setReceipt] = useState<SaleDto | null>(null);
 
@@ -170,7 +178,9 @@ export default function ShopDashboard({
       ...current,
       [product.id]: String(product.stock),
     }));
-    setRestockProductId((current) => current || product.id);
+    setRestockProductId((current) => current || product.catalogProductId);
+    setRestockPurchasePrice(String(product.purchasePrice));
+    setRestockSellingPrice(String(product.sellingPrice));
     setIsProductDialogOpen(false);
     setActiveView("Inventory");
   }
@@ -273,33 +283,100 @@ export default function ShopDashboard({
 
   function addToRestockList() {
     const quantity = Number(restockQuantity);
-    if (!restockProductId || !Number.isInteger(quantity) || quantity < 1) {
-      toast.error("Choose a product and enter a quantity to buy.");
+    const purchasePrice = Number(restockPurchasePrice);
+    const sellingPrice = Number(restockSellingPrice);
+    if (
+      !restockProductId ||
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      !Number.isSafeInteger(purchasePrice) ||
+      purchasePrice < 0 ||
+      !Number.isSafeInteger(sellingPrice) ||
+      sellingPrice < 1
+    ) {
+      toast.error("Choose a product and enter valid quantity and prices.");
       return;
     }
     setRestockLines((current) => {
       const existing = current.find(
-        (line) => line.productId === restockProductId,
+        (line) =>
+          line.productId === restockProductId &&
+          line.purchasePrice === purchasePrice &&
+          line.sellingPrice === sellingPrice,
       );
       if (!existing) {
-        return [...current, { productId: restockProductId, quantity }];
+        return [
+          ...current,
+          {
+            lineId: crypto.randomUUID(),
+            productId: restockProductId,
+            quantity,
+            purchasePrice,
+            sellingPrice,
+          },
+        ];
       }
       return current.map((line) =>
-        line.productId === restockProductId
-          ? { ...line, quantity: line.quantity + quantity }
+        line.lineId === existing.lineId
+          ? {
+              ...line,
+              quantity: line.quantity + quantity,
+              purchasePrice,
+              sellingPrice,
+            }
           : line,
       );
     });
     setRestockQuantity("1");
   }
 
-  function updateRestockQuantity(productId: string, quantity: number) {
+  function updateRestockQuantity(lineId: string, quantity: number) {
     if (!Number.isInteger(quantity) || quantity < 0) return;
     setRestockLines((current) =>
       current.map((line) =>
-        line.productId === productId ? { ...line, quantity } : line,
+        line.lineId === lineId ? { ...line, quantity } : line,
       ),
     );
+  }
+
+  async function commitRestock() {
+    if (!restockLines.length || isSavingRestock) return;
+    setIsSavingRestock(true);
+    try {
+      const result = await createRestockAction(
+        { items: restockLines },
+        organizationId,
+      );
+      if (!result.success) throw new Error(result.error);
+      setProducts((current) =>
+        [...current, ...result.data.products].sort((a, b) =>
+          a.name.localeCompare(b.name) || a.sku.localeCompare(b.sku),
+        ),
+      );
+      setStockDrafts((current) => ({
+        ...current,
+        ...Object.fromEntries(
+          result.data.products.map((product) => [
+            product.id,
+            String(product.stock),
+          ]),
+        ),
+      }));
+      setRestockLines([]);
+      toast.success(
+        `Restock recorded. Total purchase cost: ${new Intl.NumberFormat("en-KE", {
+          style: "currency",
+          currency: "KES",
+          maximumFractionDigits: 0,
+        }).format(result.data.restock.totalCost)}.`,
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "The restock could not be recorded.",
+      );
+    } finally {
+      setIsSavingRestock(false);
+    }
   }
 
   return (
@@ -408,7 +485,12 @@ export default function ShopDashboard({
               }
               onSaveStock={(productId) => void saveStock(productId)}
               onAddToRestock={(productId) => {
-                setRestockProductId(productId);
+                const product = products.find((item) => item.id === productId);
+                if (product) {
+                  setRestockProductId(product.catalogProductId);
+                  setRestockPurchasePrice(String(product.purchasePrice));
+                  setRestockSellingPrice(String(product.sellingPrice));
+                }
                 setActiveView("Restock list");
               }}
               onAddProduct={() => setIsProductDialogOpen(true)}
@@ -426,15 +508,30 @@ export default function ShopDashboard({
               organizationName={organizationName}
               productId={restockProductId}
               quantity={restockQuantity}
+              purchasePrice={restockPurchasePrice}
+              sellingPrice={restockSellingPrice}
               lines={restockLines}
-              onProductChange={setRestockProductId}
+              saving={isSavingRestock}
+              onProductChange={(productId) => {
+                setRestockProductId(productId);
+                const product = products.find(
+                  (item) => item.catalogProductId === productId,
+                );
+                if (product) {
+                  setRestockPurchasePrice(String(product.purchasePrice));
+                  setRestockSellingPrice(String(product.sellingPrice));
+                }
+              }}
               onQuantityChange={setRestockQuantity}
+              onPurchasePriceChange={setRestockPurchasePrice}
+              onSellingPriceChange={setRestockSellingPrice}
               onAdd={addToRestockList}
+              onCommit={() => void commitRestock()}
               onClear={() => setRestockLines([])}
               onLineQuantityChange={updateRestockQuantity}
-              onRemove={(productId) =>
+              onRemove={(lineId) =>
                 setRestockLines((current) =>
-                  current.filter((line) => line.productId !== productId),
+                  current.filter((line) => line.lineId !== lineId),
                 )
               }
             />

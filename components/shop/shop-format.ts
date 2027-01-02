@@ -22,7 +22,7 @@ export function downloadReceipt(sale: SaleDto, organizationName: string) {
   const items = sale.items
     .map(
       (item) =>
-        `<tr><td>${escapeHtml(item.name)} × ${item.quantity}</td><td>${escapeHtml(
+        `<tr><td>${escapeHtml(item.name)} (${escapeHtml(item.sku)}) × ${item.quantity}</td><td>${escapeHtml(
           formatMoney(item.lineTotal),
         )}</td></tr>`,
     )

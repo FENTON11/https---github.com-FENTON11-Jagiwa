@@ -20,7 +20,6 @@ import {
   BarChart2,
   Sprout,
   type LucideIcon,
-  
 } from "lucide-react";
 import { AccountType } from "@/typing";
 import { dashboardOrganizationRoles } from "@/lib/roles";
@@ -37,10 +36,21 @@ import {
   SidebarMenuItem,
   SidebarRail,
   useSidebar,
-  
 } from "@/components/ui/sidebar";
 
-const dashboardNavigation = [
+type NavigationItem = {
+  title: string;
+  href: string;
+  icon: LucideIcon;
+  tooltip?: string;
+};
+
+type NavigationGroup = {
+  title: string;
+  items: NavigationItem[];
+};
+
+const dashboardNavigation: NavigationGroup[] = [
   {
     title: "Dashboard",
     items: [
@@ -59,20 +69,37 @@ const dashboardNavigation = [
     ],
   },
   {
-    title:"Business Analytics",
-    items:[
-      {title:"Shop", href:"/shopanalytics", icon:ShoppingBag},
-      {title:"Farm", href:"/farmanalytics", icon:Sprout},
-      {title:"Gaming", href:"/gaminganalytics", icon:Gamepad2},
-      {title:"Security", href:"/securityanalytics", icon:ShieldCheck}
-    ]
+    title: "Business Analytics",
+    items: [
+      {
+        title: "Shop",
+        tooltip: "shop analytics",
+        href: "/shopanalytics",
+        icon: ShoppingBag,
+      },
+      {
+        title: "Farm",
+        tooltip: "farm analytics",
+        href: "/farmanalytics",
+        icon: Sprout,
+      },
+      {
+        title: "Gaming",
+        tooltip: "gaming analytics",
+        href: "/gaminganalytics",
+        icon: Gamepad2,
+      },
+      {
+        title: "Security",
+        tooltip: "security analytics",
+        href: "/securityanalytics",
+        icon: ShieldCheck,
+      },
+    ],
   },
- 
 ];
 
-const workspaceItemByRole: Partial<
-  Record<AccountType, { title: string; href: string; icon: LucideIcon }>
-> = {
+const workspaceItemByRole: Partial<Record<AccountType, NavigationItem>> = {
   [AccountType.SHOP_ATTENDANT]: {
     title: "Shop",
     href: "/shop",
@@ -165,7 +192,7 @@ export default function DashboardSidebar({
                   <SidebarMenuButton
                     asChild
                     isActive={isActive(item.href)}
-                    tooltip={item.title}
+                    tooltip={item.tooltip ?? item.title}
                   >
                     <Link href={item.href} onClick={handleNavigate}>
                       <item.icon />

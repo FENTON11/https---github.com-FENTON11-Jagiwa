@@ -62,7 +62,7 @@ export function ShopSalesTable({
                   <TableCell className="max-w-64">
                     <div className="truncate">
                       {sale.items
-                        .map((item) => `${item.name} × ${item.quantity}`)
+                        .map((item) => `${item.name} (${item.sku}) × ${item.quantity}`)
                         .join(", ")}
                     </div>
                     <div className="text-xs text-muted-foreground">

@@ -5,14 +5,20 @@ import { z } from "zod";
 import { getShopAccess } from "@/lib/shop/access";
 import {
   ensureShopIndexes,
+  getShopAnalyticsPeriodData,
   productsCollection,
+  restocksCollection,
   salesCollection,
   toProductDto,
+  toRestockDto,
   toSaleDto,
 } from "@/lib/shop/repository";
 import type {
   ProductDocument,
   ProductDto,
+  ShopRestockDto,
+  ShopRestockDocument,
+  ShopAnalyticsPeriodData,
   SaleItem,
   SaleDocument,
   SaleDto,
@@ -30,6 +36,22 @@ const stockSchema = z.object({
   productId: z.string().refine(ObjectId.isValid),
   stock: z.number().int().min(0).max(1_000_000),
 });
+
+const restockSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        productId: z.string().refine(ObjectId.isValid),
+        quantity: z.number().int().min(1).max(1_000_000),
+        purchasePrice: z.number().int().min(0).refine(Number.isSafeInteger),
+        sellingPrice: z.number().int().min(1).refine(Number.isSafeInteger),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+
+const analyticsPeriodSchema = z.enum(["day", "week", "month", "year"]);
 
 const saleSchema = z.object({
   paymentMethod: z.enum(["Cash", "Mobile money", "Card"]),
@@ -53,6 +75,26 @@ const saleSchema = z.object({
 export type ShopActionResult<T> =
   | { success: true; data: T }
   | { success: false; error: string };
+
+export async function getShopAnalyticsAction(
+  period: unknown,
+  requestedOrganizationId?: string,
+): Promise<ShopActionResult<ShopAnalyticsPeriodData>> {
+  const parsed = analyticsPeriodSchema.safeParse(period);
+  if (!parsed.success) {
+    return { success: false, error: "Choose a valid analytics period." };
+  }
+  const access = await getShopAccess(requestedOrganizationId);
+  if (!access) {
+    return { success: false, error: "You cannot view this shop's analytics." };
+  }
+  const data = await getShopAnalyticsPeriodData(
+    access.organizationId,
+    access.organizationName,
+    parsed.data,
+  );
+  return { success: true, data };
+}
 
 export async function createProductAction(
   input: unknown,
@@ -83,10 +125,12 @@ export async function createProductAction(
     _id: new ObjectId(),
     organizationId: access.organizationId,
     ...parsed.data,
+    catalogProductId: "",
     sku: `${skuPrefix}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`,
     createdAt: now,
     updatedAt: now,
   };
+  product.catalogProductId = product._id.toHexString();
 
   try {
     await productsCollection.insertOne(product);
@@ -101,6 +145,116 @@ export async function createProductAction(
   }
 
   return { success: true, data: toProductDto(product) };
+}
+
+export async function createRestockAction(
+  input: unknown,
+  requestedOrganizationId?: string,
+): Promise<
+  ShopActionResult<{ restock: ShopRestockDto; products: ProductDto[] }>
+> {
+  const parsed = restockSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: "Enter valid products, quantities, and prices." };
+  }
+
+  const access = await getShopAccess(requestedOrganizationId);
+  if (!access) {
+    return { success: false, error: "You cannot restock this shop." };
+  }
+
+  await ensureShopIndexes();
+  const rootIds = parsed.data.items.map((item) => new ObjectId(item.productId));
+  const roots = await productsCollection
+    .find({ _id: { $in: rootIds }, organizationId: access.organizationId })
+    .toArray();
+  const rootsById = new Map(
+    roots.map((product) => [
+      (product.catalogProductId ?? product._id.toHexString()),
+      product,
+    ]),
+  );
+  const uniqueProductIds = new Set(
+    parsed.data.items.map((item) => item.productId),
+  );
+  if (rootsById.size !== uniqueProductIds.size) {
+    return { success: false, error: "One or more catalog products could not be found." };
+  }
+
+  const restockId = new ObjectId();
+  const createdAt = new Date();
+  const lotProducts: ProductDocument[] = [];
+  const restockItems: ShopRestockDocument["items"] = [];
+  for (const item of parsed.data.items) {
+    const root = rootsById.get(item.productId);
+    if (!root) {
+      return { success: false, error: "One or more catalog products could not be found." };
+    }
+    const totalCost = item.purchasePrice * item.quantity;
+    if (!Number.isSafeInteger(totalCost)) {
+      return { success: false, error: "The restock cost is too large." };
+    }
+    const productId = new ObjectId();
+    const skuPrefix = root.sku.replace(/-[A-Z0-9]{6}$/, "").slice(0, 18);
+    const sku = `${skuPrefix}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
+    const lot: ProductDocument = {
+      _id: productId,
+      organizationId: access.organizationId,
+      name: root.name,
+      category: root.category,
+      sku,
+      purchasePrice: item.purchasePrice,
+      sellingPrice: item.sellingPrice,
+      stock: item.quantity,
+      catalogProductId: root.catalogProductId ?? root._id.toHexString(),
+      restockId: restockId.toHexString(),
+      createdAt,
+      updatedAt: createdAt,
+    };
+    lotProducts.push(lot);
+    restockItems.push({
+      productId: productId.toHexString(),
+      name: lot.name,
+      sku: lot.sku,
+      quantity: item.quantity,
+      purchasePrice: item.purchasePrice,
+      sellingPrice: item.sellingPrice,
+      totalCost,
+    });
+  }
+
+  const totalCost = restockItems.reduce((sum, item) => sum + item.totalCost, 0);
+  if (!Number.isSafeInteger(totalCost)) {
+    return { success: false, error: "The restock total is too large." };
+  }
+  const restock: ShopRestockDocument = {
+    _id: restockId,
+    organizationId: access.organizationId,
+    attendantId: access.attendant.id,
+    attendantName: access.attendant.name,
+    attendantEmail: access.attendant.email,
+    items: restockItems,
+    totalCost,
+    createdAt,
+  };
+
+  try {
+    await productsCollection.insertMany(lotProducts, { ordered: true });
+    await restocksCollection.insertOne(restock);
+  } catch (error) {
+    await productsCollection.deleteMany({
+      _id: { $in: lotProducts.map((product) => product._id) },
+      organizationId: access.organizationId,
+    });
+    throw error;
+  }
+  return {
+    success: true,
+    data: {
+      restock: toRestockDto(restock),
+      products: lotProducts.map(toProductDto),
+    },
+  };
 }
 
 export async function updateProductStockAction(
@@ -199,6 +353,8 @@ export async function createSaleAction(
       quantity,
       line: {
         productId,
+        catalogProductId:
+          product.catalogProductId ?? product._id.toHexString(),
         name: product.name,
         sku: product.sku,
         quantity,
