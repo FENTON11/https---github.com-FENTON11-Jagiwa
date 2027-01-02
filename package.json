@@ -36,6 +36,8 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "framer-motion": "^12.23.26",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "libphonenumber-js": "^1.13.18",
     "lucide-react": "^0.562.0",
     "mongodb": "^7.0.0",

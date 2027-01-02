@@ -9,9 +9,11 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -21,7 +23,13 @@ import {
 } from "@/components/ui/select";
 import { getShopAnalyticsAction } from "@/lib/actions/shop";
 import type { ShopAnalyticsData } from "@/lib/shop/types";
-import { Download, Package, ShoppingBag, TrendingUp } from "lucide-react";
+import {
+  Download,
+  FileDown,
+  Package,
+  ShoppingBag,
+  TrendingUp,
+} from "lucide-react";
 import { formatDateTime, formatMoney } from "@/components/shop/shop-format";
 import { toast } from "sonner";
 
@@ -34,8 +42,134 @@ const periodLabels: Record<Period, string> = {
   year: "This year",
 };
 
-function saveAsPdf() {
-  window.print();
+type ReportSection = {
+  title: string;
+  headers: string[];
+  rows: string[][];
+  filters: string;
+};
+
+const periodOptions = [
+  { value: "day", label: "Today" },
+  { value: "week", label: "This week" },
+  { value: "month", label: "This month" },
+  { value: "year", label: "This year" },
+] as const;
+
+async function savePdfReport(
+  organizationName: string,
+  reportTitle: string,
+  sections: ReportSection[],
+) {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import("jspdf"),
+    import("jspdf-autotable"),
+  ]);
+  const document = new jsPDF({
+    orientation: "landscape",
+    unit: "pt",
+    format: "a4",
+  });
+  const pageWidth = document.internal.pageSize.getWidth();
+  const pageHeight = document.internal.pageSize.getHeight();
+  const generatedAt = formatDateTime(new Date().toISOString());
+  document.setProperties({
+    title: reportTitle,
+    subject: `${organizationName} shop report`,
+    author: organizationName,
+  });
+
+  sections.forEach((section, index) => {
+    if (index > 0) document.addPage();
+    autoTable(document, {
+      head: [section.headers],
+      body: section.rows.length
+        ? section.rows
+        : [section.headers.map((_, column) => column === 0 ? "No matching records" : "")],
+      startY: 94,
+      margin: { top: 94, right: 40, bottom: 42, left: 40 },
+      theme: "grid",
+      styles: {
+        font: "helvetica",
+        fontSize: 8,
+        cellPadding: 6,
+        overflow: "linebreak",
+        textColor: [39, 51, 46],
+        lineColor: [222, 230, 225],
+      },
+      headStyles: {
+        fillColor: [23, 79, 58],
+        textColor: [255, 255, 255],
+        fontStyle: "bold",
+      },
+      alternateRowStyles: { fillColor: [245, 248, 246] },
+      didDrawPage: () => {
+        document.setFillColor(23, 79, 58);
+        document.rect(0, 0, pageWidth, 58, "F");
+        document.setTextColor(255, 255, 255);
+        document.setFont("helvetica", "bold");
+        document.setFontSize(14);
+        document.text(organizationName, 40, 24);
+        document.setFont("helvetica", "normal");
+        document.setFontSize(10);
+        document.text(`${reportTitle}  |  ${section.title}`, 40, 43);
+        document.setTextColor(77, 91, 83);
+        document.setFontSize(8);
+        document.text(
+          `Filters: ${section.filters}`,
+          40,
+          76,
+          { maxWidth: pageWidth - 80 },
+        );
+        document.text(
+          `Generated ${generatedAt}`,
+          40,
+          pageHeight - 20,
+        );
+        document.text(
+          `Page ${document.getNumberOfPages()}`,
+          pageWidth - 40,
+          pageHeight - 20,
+          { align: "right" },
+        );
+      },
+    });
+  });
+
+  const filename = `${organizationName}-${reportTitle}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  document.save(`${filename || "shop-report"}.pdf`);
+}
+
+function FilterSelect({
+  value,
+  options,
+  onChange,
+  label,
+  className = "w-full sm:w-44",
+}: {
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className={className} aria-label={label}>
+        <SelectValue placeholder={label} />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 }
 
 export default function ShopAnalyticsDashboard({
@@ -45,12 +179,53 @@ export default function ShopAnalyticsDashboard({
   data: ShopAnalyticsData;
   organizationId: string;
 }) {
-  const [period, setPeriod] = useState<Period>("month");
   const [comparisonPeriod, setComparisonPeriod] = useState<
     "week" | "month" | "year"
   >("week");
-  const [analyticsData, setAnalyticsData] = useState(data);
-  const [loadingPeriod, setLoadingPeriod] = useState(false);
+  const [analyticsByPeriod, setAnalyticsByPeriod] = useState<
+    Partial<Record<Period, ShopAnalyticsData>>
+  >(() => ({ month: data }));
+  const [salesMetricPeriod, setSalesMetricPeriod] = useState<Period>("month");
+  const [profitMetricPeriod, setProfitMetricPeriod] = useState<Period>("month");
+  const [stockUnitsCategory, setStockUnitsCategory] = useState("all");
+  const [stockValueCategory, setStockValueCategory] = useState("all");
+  const [metricCashierId, setMetricCashierId] = useState("all");
+  const [stockSearch, setStockSearch] = useState("");
+  const [stockTableCategory, setStockTableCategory] = useState("all");
+  const [salesTablePeriod, setSalesTablePeriod] = useState<Period>("month");
+  const [salesTableCashierId, setSalesTableCashierId] = useState("all");
+  const [salesPaymentMethod, setSalesPaymentMethod] = useState("all");
+  const [salesSearch, setSalesSearch] = useState("");
+  const [restockTablePeriod, setRestockTablePeriod] = useState<Period>("month");
+  const [restockAttendantId, setRestockAttendantId] = useState("all");
+  const [restockSearch, setRestockSearch] = useState("");
+  const periodRequests = useRef(
+    new Map<Period, Promise<ShopAnalyticsData>>(),
+  );
+
+  const requestPeriodData = useCallback(
+    async (nextPeriod: Period) => {
+      const pending = periodRequests.current.get(nextPeriod);
+      if (pending) return pending;
+
+      const request = (async () => {
+        const result = await getShopAnalyticsAction(nextPeriod, organizationId);
+        if (!result.success) throw new Error(result.error);
+        setAnalyticsByPeriod((current) => ({
+          ...current,
+          [nextPeriod]: result.data,
+        }));
+        return result.data;
+      })();
+      periodRequests.current.set(nextPeriod, request);
+      try {
+        return await request;
+      } finally {
+        periodRequests.current.delete(nextPeriod);
+      }
+    },
+    [organizationId],
+  );
 
   useEffect(() => {
     let active = true;
@@ -61,12 +236,15 @@ export default function ShopAnalyticsDashboard({
       if (refreshing || document.visibilityState !== "visible") return;
       refreshing = true;
       try {
-        const result = await getShopAnalyticsAction(period, organizationId);
-        if (!result.success) throw new Error(result.error);
-        if (active) {
-          setAnalyticsData(result.data);
-          refreshErrorShown = false;
-        }
+        await Promise.all(
+          [
+            salesMetricPeriod,
+            profitMetricPeriod,
+            salesTablePeriod,
+            restockTablePeriod,
+          ].map(requestPeriodData),
+        );
+        if (active) refreshErrorShown = false;
       } catch (error) {
         if (active && !refreshErrorShown) {
           toast.error(
@@ -88,10 +266,19 @@ export default function ShopAnalyticsDashboard({
       active = false;
       window.clearInterval(intervalId);
     };
-  }, [organizationId, period]);
+  }, [
+    profitMetricPeriod,
+    requestPeriodData,
+    restockTablePeriod,
+    salesMetricPeriod,
+    salesTablePeriod,
+  ]);
 
-  const sales = analyticsData.sales;
-  const restocks = analyticsData.restocks;
+  const analyticsData = analyticsByPeriod.month ?? data;
+  const salesMetricData = analyticsByPeriod[salesMetricPeriod] ?? data;
+  const profitMetricData = analyticsByPeriod[profitMetricPeriod] ?? data;
+  const salesTableData = analyticsByPeriod[salesTablePeriod] ?? data;
+  const restockTableData = analyticsByPeriod[restockTablePeriod] ?? data;
   const comparison = analyticsData.productComparisons[comparisonPeriod];
   const rankedProducts = comparison.products
     .map((product) => ({
@@ -113,35 +300,228 @@ export default function ShopAnalyticsDashboard({
     year: "Yearly comparison",
   } as const;
   const productColors = ["#174F3A", "#E65318", "#2563EB"];
-  const revenue = sales.reduce((total, sale) => total + sale.total, 0);
-  const profit = sales.reduce((total, sale) => total + sale.profit, 0);
-  const stockCount = analyticsData.products.reduce(
+  const categories = [
+    ...new Set(analyticsData.products.map((product) => product.category)),
+  ].sort((left, right) => left.localeCompare(right));
+  const attendantNames = new Map<string, string>();
+  Object.values(analyticsByPeriod).forEach((periodData) => {
+    periodData?.sales.forEach((sale) =>
+      attendantNames.set(sale.cashierId, sale.cashierName),
+    );
+    periodData?.restocks.forEach((restock) =>
+      attendantNames.set(restock.attendantId, restock.attendantName),
+    );
+  });
+  const attendantOptions = [
+    { value: "all", label: "All salespeople" },
+    ...[...attendantNames].map(([value, label]) => ({ value, label })),
+  ];
+  const categoryOptions = [
+    { value: "all", label: "All categories" },
+    ...categories.map((category) => ({ value: category, label: category })),
+  ];
+  const metricSales = salesMetricData.sales.filter(
+    (sale) => metricCashierId === "all" || sale.cashierId === metricCashierId,
+  );
+  const metricProfitSales = profitMetricData.sales.filter(
+    (sale) => metricCashierId === "all" || sale.cashierId === metricCashierId,
+  );
+  const revenue = metricSales.reduce((total, sale) => total + sale.total, 0);
+  const salesProfit = metricProfitSales.reduce(
+    (total, sale) => total + sale.profit,
+    0,
+  );
+  const stockUnitsProducts = analyticsData.products.filter(
+    (product) =>
+      stockUnitsCategory === "all" || product.category === stockUnitsCategory,
+  );
+  const stockValueProducts = analyticsData.products.filter(
+    (product) =>
+      stockValueCategory === "all" || product.category === stockValueCategory,
+  );
+  const stockCount = stockUnitsProducts.reduce(
     (total, product) => total + product.stock,
     0,
   );
-  const stockValue = analyticsData.products.reduce(
+  const stockValue = stockValueProducts.reduce(
     (total, product) => total + product.stock * product.purchasePrice,
     0,
   );
+  const filteredProducts = analyticsData.products.filter((product) => {
+    const query = stockSearch.trim().toLowerCase();
+    return (
+      (stockTableCategory === "all" ||
+        product.category === stockTableCategory) &&
+      (!query ||
+        `${product.name} ${product.sku} ${product.category}`
+          .toLowerCase()
+          .includes(query))
+    );
+  });
+  const filteredRestocks = restockTableData.restocks.filter((restock) => {
+    const query = restockSearch.trim().toLowerCase();
+    return (
+      (restockAttendantId === "all" ||
+        restock.attendantId === restockAttendantId) &&
+      (!query ||
+        `${restock.id} ${restock.attendantName} ${restock.items
+          .map((item) => item.name)
+          .join(" ")}`
+          .toLowerCase()
+          .includes(query))
+    );
+  });
+  const filteredSales = salesTableData.sales.filter((sale) => {
+    const query = salesSearch.trim().toLowerCase();
+    return (
+      (salesTableCashierId === "all" ||
+        sale.cashierId === salesTableCashierId) &&
+      (salesPaymentMethod === "all" ||
+        sale.paymentMethod === salesPaymentMethod) &&
+      (!query ||
+        `${sale.receiptNumber} ${sale.cashierName} ${sale.items
+          .map((item) => `${item.name} ${item.sku}`)
+          .join(" ")}`
+          .toLowerCase()
+          .includes(query))
+    );
+  });
 
-  async function changePeriod(nextPeriod: Period) {
-    if (nextPeriod === period || loadingPeriod) return;
-    setLoadingPeriod(true);
+  async function updatePeriod(
+    nextPeriod: string,
+    currentPeriod: Period,
+    setPeriod: (period: Period) => void,
+  ) {
+    if (nextPeriod === currentPeriod) return;
+    const validPeriod = periodOptions.find(
+      (option) => option.value === nextPeriod,
+    )?.value;
+    if (!validPeriod) return;
     try {
-      const result = await getShopAnalyticsAction(nextPeriod, organizationId);
-      if (!result.success) throw new Error(result.error);
-      setAnalyticsData(result.data);
-      setPeriod(nextPeriod);
+      await requestPeriodData(validPeriod);
+      setPeriod(validPeriod);
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
           : "Analytics could not be loaded.",
       );
-    } finally {
-      setLoadingPeriod(false);
     }
   }
+
+  async function downloadReport(title: string, sections: ReportSection[]) {
+    try {
+      await savePdfReport(analyticsData.organizationName, title, sections);
+      toast.success(`${title} PDF downloaded.`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "The PDF report could not be generated.",
+      );
+    }
+  }
+
+  const selectedMetricCashier =
+    attendantNames.get(metricCashierId) ?? "All salespeople";
+  const stockMetricFilters = [
+    stockUnitsCategory === "all" ? "All categories" : stockUnitsCategory,
+    stockValueCategory === "all" ? "All categories" : stockValueCategory,
+  ];
+  const stockReportRows = filteredProducts.map((product) => [
+    product.name,
+    product.sku,
+    product.category,
+    formatMoney(product.purchasePrice),
+    formatMoney(product.sellingPrice),
+    product.stock.toLocaleString(),
+    formatMoney(product.stock * product.purchasePrice),
+  ]);
+  const restockReportRows = filteredRestocks.map((restock) => [
+    formatDateTime(restock.createdAt),
+    restock.id,
+    `${restock.attendantName} (${restock.attendantEmail})`,
+    restock.items
+      .map((item) => `${item.name} x ${item.quantity}`)
+      .join(", "),
+    formatMoney(restock.totalCost),
+  ]);
+  const salesReportRows = filteredSales.map((sale) => [
+    formatDateTime(sale.createdAt),
+    sale.receiptNumber,
+    sale.cashierName,
+    sale.paymentMethod,
+    sale.items
+      .map((item) => `${item.name} x ${item.quantity}`)
+      .join(", "),
+    formatMoney(sale.total),
+    formatMoney(sale.profit),
+  ]);
+  const stockReport: ReportSection = {
+    title: "Available stock",
+    headers: [
+      "Product",
+      "SKU",
+      "Category",
+      "Buying price",
+      "Selling price",
+      "Available",
+      "Stock cost",
+    ],
+    rows: stockReportRows,
+    filters: `Category: ${stockTableCategory === "all" ? "All" : stockTableCategory}; Search: ${stockSearch || "None"}`,
+  };
+  const restockReport: ReportSection = {
+    title: `Restock batches - ${periodLabels[restockTablePeriod]}`,
+    headers: ["Date", "Batch", "Attendant", "Products", "Purchase total"],
+    rows: restockReportRows,
+    filters: `Period: ${periodLabels[restockTablePeriod]}; Attendant: ${restockAttendantId === "all" ? "All" : attendantNames.get(restockAttendantId) ?? "Selected"}; Search: ${restockSearch || "None"}`,
+  };
+  const salesReport: ReportSection = {
+    title: `Sales - ${periodLabels[salesTablePeriod]}`,
+    headers: [
+      "Date",
+      "Receipt",
+      "Cashier",
+      "Payment",
+      "Products",
+      "Sales",
+      "Profit",
+    ],
+    rows: salesReportRows,
+    filters: `Period: ${periodLabels[salesTablePeriod]}; Cashier: ${salesTableCashierId === "all" ? "All" : attendantNames.get(salesTableCashierId) ?? "Selected"}; Payment: ${salesPaymentMethod === "all" ? "All" : salesPaymentMethod}; Search: ${salesSearch || "None"}`,
+  };
+  const fullReportSections: ReportSection[] = [
+    {
+      title: "Key metrics",
+      headers: ["Metric", "Value", "Filter"],
+      rows: [
+        [
+          "Sales revenue",
+          formatMoney(revenue),
+          `${periodLabels[salesMetricPeriod]} - ${selectedMetricCashier}`,
+        ],
+        [
+          "Transactions",
+          metricSales.length.toLocaleString(),
+          `${periodLabels[salesMetricPeriod]} - ${selectedMetricCashier}`,
+        ],
+        [
+          "Gross profit",
+          formatMoney(salesProfit),
+          `${periodLabels[profitMetricPeriod]} - ${selectedMetricCashier}`,
+        ],
+        [
+          "Available units",
+          stockCount.toLocaleString(),
+          stockMetricFilters[0],
+        ],
+        ["Stock purchase value", formatMoney(stockValue), stockMetricFilters[1]],
+      ],
+      filters: "Each metric uses its selected filter",
+    },
+    stockReport,
+    restockReport,
+    salesReport,
+  ];
 
   return (
     <main className="mx-auto max-w-[1500px] space-y-6 pb-10 pt-5 text-foreground print:max-w-none print:pt-0">
@@ -160,55 +540,101 @@ export default function ShopAnalyticsDashboard({
           </p>
         </div>
         <div className="print:hidden flex flex-wrap items-center gap-2">
-          <label className="sr-only" htmlFor="shop-analytics-period">
-            Report period
-          </label>
-          <select
-            id="shop-analytics-period"
-            value={period}
-            disabled={loadingPeriod}
-            onChange={(event) =>
-              void changePeriod(event.target.value as Period)
+          <Button
+            variant="outline"
+            onClick={() =>
+              void downloadReport("Shop analytics report", fullReportSections)
             }
-            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
           >
-            {Object.entries(periodLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <Button onClick={saveAsPdf}>
-            <Download aria-hidden="true" />
-            Save report as PDF
+            <FileDown aria-hidden="true" />
+            Download full PDF report
           </Button>
         </div>
       </header>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 print:hidden">
+        <div>
+          <p className="text-sm font-medium">Metric salesperson filter</p>
+          <p className="text-xs text-muted-foreground">
+            Applies to sales and gross profit metrics only.
+          </p>
+        </div>
+        <FilterSelect
+          value={metricCashierId}
+          options={attendantOptions}
+          onChange={setMetricCashierId}
+          label="Filter metrics by salesperson"
+        />
+      </div>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           title="Sales"
           value={formatMoney(revenue)}
-          detail={`${sales.length} transactions`}
+          detail={`${metricSales.length} transactions · ${periodLabels[salesMetricPeriod]}`}
           icon={ShoppingBag}
+          className="border-0 bg-gradient-to-br from-emerald-600 to-green-900 text-white"
+          filter={
+            <FilterSelect
+              value={salesMetricPeriod}
+              options={periodOptions.map((option) => ({ ...option }))}
+              onChange={(value) =>
+                void updatePeriod(value, salesMetricPeriod, setSalesMetricPeriod)
+              }
+              label="Sales metric period"
+              className="w-full border-white/30 bg-white/10 text-white sm:w-36"
+            />
+          }
         />
         <MetricCard
           title="Gross profit"
-          value={formatMoney(profit)}
-          detail={periodLabels[period]}
+          value={formatMoney(salesProfit)}
+          detail={periodLabels[profitMetricPeriod]}
           icon={TrendingUp}
+          className="border-0 bg-gradient-to-br from-orange-500 to-rose-700 text-white"
+          filter={
+            <FilterSelect
+              value={profitMetricPeriod}
+              options={periodOptions.map((option) => ({ ...option }))}
+              onChange={(value) =>
+                void updatePeriod(value, profitMetricPeriod, setProfitMetricPeriod)
+              }
+              label="Profit metric period"
+              className="w-full border-white/30 bg-white/10 text-white sm:w-36"
+            />
+          }
         />
         <MetricCard
           title="Total Available stock"
           value={stockCount.toLocaleString()}
-          detail="Across all stock lots"
+          detail={`${stockUnitsCategory === "all" ? "Across all categories" : stockUnitsCategory}`}
           icon={Package}
+          className="border-0 bg-gradient-to-br from-sky-600 to-blue-900 text-white"
+          filter={
+            <FilterSelect
+              value={stockUnitsCategory}
+              options={categoryOptions}
+              onChange={setStockUnitsCategory}
+              label="Stock units category"
+              className="w-full border-white/30 bg-white/10 text-white sm:w-36"
+            />
+          }
         />
         <MetricCard
           title="Stock purchase value"
           value={formatMoney(stockValue)}
-          detail="At each lot's buying price"
+          detail={`${stockValueCategory === "all" ? "All categories" : stockValueCategory} at buying price`}
           icon={Package}
+          className="border-0 bg-gradient-to-br from-violet-600 to-indigo-900 text-white"
+          filter={
+            <FilterSelect
+              value={stockValueCategory}
+              options={categoryOptions}
+              onChange={setStockValueCategory}
+              label="Stock value category"
+              className="w-full border-white/30 bg-white/10 text-white sm:w-36"
+            />
+          }
         />
       </section>
 
@@ -302,12 +728,39 @@ export default function ShopAnalyticsDashboard({
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Available stock</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Stock is listed by price lot so changes to a product&apos;s prices
-            do not overwrite older stock.
-          </p>
+        <CardHeader className="gap-3">
+          <div>
+            <CardTitle>Available stock</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Stock is listed by price lot so changes to a product&apos;s prices
+              do not overwrite older stock.
+            </p>
+          </div>
+          <div className="print:hidden flex flex-wrap items-center gap-2">
+            <Input
+              value={stockSearch}
+              onChange={(event) => setStockSearch(event.target.value)}
+              placeholder="Search product or SKU"
+              aria-label="Search available stock"
+              className="w-full sm:w-52"
+            />
+            <FilterSelect
+              value={stockTableCategory}
+              options={categoryOptions}
+              onChange={setStockTableCategory}
+              label="Filter stock by category"
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                void downloadReport("Available stock report", [stockReport])
+              }
+            >
+              <Download aria-hidden="true" />
+              Download PDF
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
@@ -322,7 +775,7 @@ export default function ShopAnalyticsDashboard({
               </tr>
             </thead>
             <tbody>
-              {analyticsData.products.map((product) => (
+              {filteredProducts.map((product) => (
                 <tr key={product.id} className="border-b last:border-0">
                   <td className="px-3 py-3 font-medium">
                     {product.name}
@@ -345,13 +798,13 @@ export default function ShopAnalyticsDashboard({
                   </td>
                 </tr>
               ))}
-              {!analyticsData.products.length && (
+              {!filteredProducts.length && (
                 <tr>
                   <td
                     className="px-3 py-8 text-center text-muted-foreground"
                     colSpan={6}
                   >
-                    No stock is available.
+                    No stock matches these filters.
                   </td>
                 </tr>
               )}
@@ -361,12 +814,49 @@ export default function ShopAnalyticsDashboard({
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Restock batches — {periodLabels[period]}</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Each batch records who restocked, what was purchased, quantities,
-            prices, and total cost.
-          </p>
+        <CardHeader className="gap-3">
+          <div>
+            <CardTitle>
+              Restock batches — {periodLabels[restockTablePeriod]}
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Each batch records who restocked, what was purchased, quantities,
+              prices, and total cost.
+            </p>
+          </div>
+          <div className="print:hidden flex flex-wrap items-center gap-2">
+            <FilterSelect
+              value={restockTablePeriod}
+              options={periodOptions.map((option) => ({ ...option }))}
+              onChange={(value) =>
+                void updatePeriod(value, restockTablePeriod, setRestockTablePeriod)
+              }
+              label="Restock period"
+            />
+            <FilterSelect
+              value={restockAttendantId}
+              options={attendantOptions}
+              onChange={setRestockAttendantId}
+              label="Filter restocks by attendant"
+            />
+            <Input
+              value={restockSearch}
+              onChange={(event) => setRestockSearch(event.target.value)}
+              placeholder="Search batch or product"
+              aria-label="Search restock batches"
+              className="w-full sm:w-52"
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                void downloadReport("Restock batches report", [restockReport])
+              }
+            >
+              <Download aria-hidden="true" />
+              Download PDF
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-sm">
@@ -379,7 +869,7 @@ export default function ShopAnalyticsDashboard({
               </tr>
             </thead>
             <tbody>
-              {restocks.map((restock) => (
+              {filteredRestocks.map((restock) => (
                 <tr
                   key={restock.id}
                   className="border-b align-top last:border-0"
@@ -413,14 +903,13 @@ export default function ShopAnalyticsDashboard({
                   </td>
                 </tr>
               ))}
-              {!restocks.length && (
+              {!filteredRestocks.length && (
                 <tr>
                   <td
                     className="px-3 py-8 text-center text-muted-foreground"
                     colSpan={4}
                   >
-                    No restock batches were recorded{" "}
-                    {periodLabels[period].toLowerCase()}.
+                    No restock batches match these filters.
                   </td>
                 </tr>
               )}
@@ -430,12 +919,58 @@ export default function ShopAnalyticsDashboard({
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Sales — {periodLabels[period]}</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Completed sales for the selected period, including the attendant and
-            sale totals.
-          </p>
+        <CardHeader className="gap-3">
+          <div>
+            <CardTitle>Sales — {periodLabels[salesTablePeriod]}</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Completed sales for the selected period, including the attendant
+              and sale totals.
+            </p>
+          </div>
+          <div className="print:hidden flex flex-wrap items-center gap-2">
+            <FilterSelect
+              value={salesTablePeriod}
+              options={periodOptions.map((option) => ({ ...option }))}
+              onChange={(value) =>
+                void updatePeriod(value, salesTablePeriod, setSalesTablePeriod)
+              }
+              label="Sales table period"
+            />
+            <FilterSelect
+              value={salesTableCashierId}
+              options={attendantOptions}
+              onChange={setSalesTableCashierId}
+              label="Filter sales by cashier"
+            />
+            <FilterSelect
+              value={salesPaymentMethod}
+              options={[
+                { value: "all", label: "All payment methods" },
+                { value: "Cash", label: "Cash" },
+                { value: "Mobile money", label: "Mobile money" },
+                { value: "Card", label: "Card" },
+              ]}
+              onChange={setSalesPaymentMethod}
+              label="Filter sales by payment method"
+            />
+            <Input
+              value={salesSearch}
+              onChange={(event) => setSalesSearch(event.target.value)}
+              placeholder="Search receipt or product"
+              aria-label="Search sales"
+              className="w-full sm:w-52"
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                void downloadReport("Sales report", [salesReport])
+              }
+            >
+              <Download aria-hidden="true" />
+              Download PDF
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           <table className="w-full min-w-[800px] text-left text-sm">
@@ -449,7 +984,7 @@ export default function ShopAnalyticsDashboard({
               </tr>
             </thead>
             <tbody>
-              {sales.map((sale) => (
+              {filteredSales.map((sale) => (
                 <tr key={sale.id} className="border-b align-top last:border-0">
                   <td className="px-3 py-3">
                     <div>{formatDateTime(sale.createdAt)}</div>
@@ -474,13 +1009,13 @@ export default function ShopAnalyticsDashboard({
                   </td>
                 </tr>
               ))}
-              {!sales.length && (
+              {!filteredSales.length && (
                 <tr>
                   <td
                     className="px-3 py-8 text-center text-muted-foreground"
                     colSpan={5}
                   >
-                    No sales were recorded {periodLabels[period].toLowerCase()}.
+                    No sales match these filters.
                   </td>
                 </tr>
               )}
@@ -489,7 +1024,7 @@ export default function ShopAnalyticsDashboard({
         </CardContent>
       </Card>
       <p className="hidden text-center text-xs text-muted-foreground print:block">
-        {analyticsData.organizationName} · {periodLabels[period]} shop report
+        {analyticsData.organizationName} · Shop analytics report
       </p>
     </main>
   );
@@ -500,21 +1035,28 @@ function MetricCard({
   value,
   detail,
   icon: Icon,
+  filter,
+  className,
 }: {
   title: string;
   value: string;
   detail: string;
   icon: typeof Package;
+  filter: ReactNode;
+  className: string;
 }) {
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+    <Card className={`${className} shadow-md`}>
+      <CardHeader className="space-y-3 pb-2">
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle className="text-sm font-medium">{title}</CardTitle>
+          <Icon className="size-5 text-white/80" aria-hidden="true" />
+        </div>
+        {filter}
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-semibold">{value}</div>
-        <p className="text-xs text-muted-foreground">{detail}</p>
+        <div className="text-2xl font-semibold tracking-tight">{value}</div>
+        <p className="mt-1 text-xs text-white/80">{detail}</p>
       </CardContent>
     </Card>
   );
