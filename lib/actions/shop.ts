@@ -1,11 +1,13 @@
 "use server";
 
 import { MongoServerError, ObjectId } from "mongodb";
+import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { getShopAccess } from "@/lib/shop/access";
 import {
   ensureShopIndexes,
-  getShopAnalyticsPeriodData,
+  getShopAnalyticsCacheTag,
+  getShopAnalyticsData,
   productsCollection,
   restocksCollection,
   salesCollection,
@@ -18,7 +20,7 @@ import type {
   ProductDto,
   ShopRestockDto,
   ShopRestockDocument,
-  ShopAnalyticsPeriodData,
+  ShopAnalyticsData,
   SaleItem,
   SaleDocument,
   SaleDto,
@@ -79,7 +81,7 @@ export type ShopActionResult<T> =
 export async function getShopAnalyticsAction(
   period: unknown,
   requestedOrganizationId?: string,
-): Promise<ShopActionResult<ShopAnalyticsPeriodData>> {
+): Promise<ShopActionResult<ShopAnalyticsData>> {
   const parsed = analyticsPeriodSchema.safeParse(period);
   if (!parsed.success) {
     return { success: false, error: "Choose a valid analytics period." };
@@ -88,7 +90,7 @@ export async function getShopAnalyticsAction(
   if (!access) {
     return { success: false, error: "You cannot view this shop's analytics." };
   }
-  const data = await getShopAnalyticsPeriodData(
+  const data = await getShopAnalyticsData(
     access.organizationId,
     access.organizationName,
     parsed.data,
@@ -144,6 +146,9 @@ export async function createProductAction(
     throw error;
   }
 
+  revalidateTag(getShopAnalyticsCacheTag(access.organizationId), {
+    expire: 0,
+  });
   return { success: true, data: toProductDto(product) };
 }
 
@@ -248,6 +253,9 @@ export async function createRestockAction(
     });
     throw error;
   }
+  revalidateTag(getShopAnalyticsCacheTag(access.organizationId), {
+    expire: 0,
+  });
   return {
     success: true,
     data: {
@@ -289,6 +297,9 @@ export async function updateProductStockAction(
   if (!product) {
     throw new Error("The updated product could not be loaded.");
   }
+  revalidateTag(getShopAnalyticsCacheTag(access.organizationId), {
+    expire: 0,
+  });
   return { success: true, data: toProductDto(product) };
 }
 
@@ -449,5 +460,8 @@ export async function createSaleAction(
     throw error;
   }
 
+  revalidateTag(getShopAnalyticsCacheTag(access.organizationId), {
+    expire: 0,
+  });
   return { success: true, data: toSaleDto(sale) };
 }

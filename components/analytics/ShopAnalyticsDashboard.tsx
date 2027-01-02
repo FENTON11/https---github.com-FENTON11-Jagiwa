@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -51,6 +51,45 @@ export default function ShopAnalyticsDashboard({
   >("week");
   const [analyticsData, setAnalyticsData] = useState(data);
   const [loadingPeriod, setLoadingPeriod] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let refreshing = false;
+    let refreshErrorShown = false;
+
+    async function refreshAnalytics() {
+      if (refreshing || document.visibilityState !== "visible") return;
+      refreshing = true;
+      try {
+        const result = await getShopAnalyticsAction(period, organizationId);
+        if (!result.success) throw new Error(result.error);
+        if (active) {
+          setAnalyticsData(result.data);
+          refreshErrorShown = false;
+        }
+      } catch (error) {
+        if (active && !refreshErrorShown) {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : "Live analytics could not be refreshed.",
+          );
+          refreshErrorShown = true;
+        }
+      } finally {
+        refreshing = false;
+      }
+    }
+
+    const intervalId = window.setInterval(() => {
+      void refreshAnalytics();
+    }, 15_000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [organizationId, period]);
+
   const sales = analyticsData.sales;
   const restocks = analyticsData.restocks;
   const comparison = analyticsData.productComparisons[comparisonPeriod];
@@ -76,7 +115,10 @@ export default function ShopAnalyticsDashboard({
   const productColors = ["#174F3A", "#E65318", "#2563EB"];
   const revenue = sales.reduce((total, sale) => total + sale.total, 0);
   const profit = sales.reduce((total, sale) => total + sale.profit, 0);
-  const stockCount = analyticsData.products.reduce((total, product) => total + product.stock, 0);
+  const stockCount = analyticsData.products.reduce(
+    (total, product) => total + product.stock,
+    0,
+  );
   const stockValue = analyticsData.products.reduce(
     (total, product) => total + product.stock * product.purchasePrice,
     0,
@@ -88,14 +130,13 @@ export default function ShopAnalyticsDashboard({
     try {
       const result = await getShopAnalyticsAction(nextPeriod, organizationId);
       if (!result.success) throw new Error(result.error);
-      setAnalyticsData((current) => ({
-        ...current,
-        ...result.data,
-      }));
+      setAnalyticsData(result.data);
       setPeriod(nextPeriod);
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Analytics could not be loaded.",
+        error instanceof Error
+          ? error.message
+          : "Analytics could not be loaded.",
       );
     } finally {
       setLoadingPeriod(false);
@@ -106,25 +147,35 @@ export default function ShopAnalyticsDashboard({
     <main className="mx-auto max-w-[1500px] space-y-6 pb-10 pt-5 text-foreground print:max-w-none print:pt-0">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-muted-foreground">Shop analytics / {analyticsData.organizationName}</p>
+          <p className="text-sm text-muted-foreground">
+            Shop analytics / {analyticsData.organizationName}
+          </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
             Shop analytics
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Sales by attendant, available stock, and recorded restock batches.
+            Analytics refresh automatically every 15 seconds while this page is
+            open.
           </p>
         </div>
         <div className="print:hidden flex flex-wrap items-center gap-2">
-          <label className="sr-only" htmlFor="shop-analytics-period">Report period</label>
+          <label className="sr-only" htmlFor="shop-analytics-period">
+            Report period
+          </label>
           <select
             id="shop-analytics-period"
             value={period}
             disabled={loadingPeriod}
-            onChange={(event) => void changePeriod(event.target.value as Period)}
+            onChange={(event) =>
+              void changePeriod(event.target.value as Period)
+            }
             className="h-10 rounded-md border border-input bg-background px-3 text-sm"
           >
             {Object.entries(periodLabels).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>
+                {label}
+              </option>
             ))}
           </select>
           <Button onClick={saveAsPdf}>
@@ -135,10 +186,30 @@ export default function ShopAnalyticsDashboard({
       </header>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard title="Sales" value={formatMoney(revenue)} detail={`${sales.length} transactions`} icon={ShoppingBag} />
-        <MetricCard title="Gross profit" value={formatMoney(profit)} detail={periodLabels[period]} icon={TrendingUp} />
-        <MetricCard title="Available units" value={stockCount.toLocaleString()} detail="Across all stock lots" icon={Package} />
-        <MetricCard title="Stock purchase value" value={formatMoney(stockValue)} detail="At each lot's buying price" icon={Package} />
+        <MetricCard
+          title="Sales"
+          value={formatMoney(revenue)}
+          detail={`${sales.length} transactions`}
+          icon={ShoppingBag}
+        />
+        <MetricCard
+          title="Gross profit"
+          value={formatMoney(profit)}
+          detail={periodLabels[period]}
+          icon={TrendingUp}
+        />
+        <MetricCard
+          title="Total Available stock"
+          value={stockCount.toLocaleString()}
+          detail="Across all stock lots"
+          icon={Package}
+        />
+        <MetricCard
+          title="Stock purchase value"
+          value={formatMoney(stockValue)}
+          detail="At each lot's buying price"
+          icon={Package}
+        />
       </section>
 
       <Card>
@@ -157,7 +228,10 @@ export default function ShopAnalyticsDashboard({
               setComparisonPeriod(value as typeof comparisonPeriod)
             }
           >
-            <SelectTrigger className="w-full sm:w-56" aria-label="Sales comparison period">
+            <SelectTrigger
+              className="w-full sm:w-56"
+              aria-label="Sales comparison period"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -231,7 +305,8 @@ export default function ShopAnalyticsDashboard({
         <CardHeader>
           <CardTitle>Available stock</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Stock is listed by price lot so changes to a product&apos;s prices do not overwrite older stock.
+            Stock is listed by price lot so changes to a product&apos;s prices
+            do not overwrite older stock.
           </p>
         </CardHeader>
         <CardContent className="overflow-x-auto">
@@ -250,17 +325,35 @@ export default function ShopAnalyticsDashboard({
               {analyticsData.products.map((product) => (
                 <tr key={product.id} className="border-b last:border-0">
                   <td className="px-3 py-3 font-medium">
-                    {product.name}<span className="ml-2 text-xs text-muted-foreground">{product.sku}</span>
+                    {product.name}
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      {product.sku}
+                    </span>
                   </td>
                   <td className="px-3 py-3">{product.category}</td>
-                  <td className="px-3 py-3 text-right">{formatMoney(product.purchasePrice)}</td>
-                  <td className="px-3 py-3 text-right">{formatMoney(product.sellingPrice)}</td>
-                  <td className="px-3 py-3 text-right">{product.stock.toLocaleString()}</td>
-                  <td className="px-3 py-3 text-right">{formatMoney(product.stock * product.purchasePrice)}</td>
+                  <td className="px-3 py-3 text-right">
+                    {formatMoney(product.purchasePrice)}
+                  </td>
+                  <td className="px-3 py-3 text-right">
+                    {formatMoney(product.sellingPrice)}
+                  </td>
+                  <td className="px-3 py-3 text-right">
+                    {product.stock.toLocaleString()}
+                  </td>
+                  <td className="px-3 py-3 text-right">
+                    {formatMoney(product.stock * product.purchasePrice)}
+                  </td>
                 </tr>
               ))}
               {!analyticsData.products.length && (
-                <tr><td className="px-3 py-8 text-center text-muted-foreground" colSpan={6}>No stock is available.</td></tr>
+                <tr>
+                  <td
+                    className="px-3 py-8 text-center text-muted-foreground"
+                    colSpan={6}
+                  >
+                    No stock is available.
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>
@@ -271,7 +364,8 @@ export default function ShopAnalyticsDashboard({
         <CardHeader>
           <CardTitle>Restock batches — {periodLabels[period]}</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Each batch records who restocked, what was purchased, quantities, prices, and total cost.
+            Each batch records who restocked, what was purchased, quantities,
+            prices, and total cost.
           </p>
         </CardHeader>
         <CardContent className="overflow-x-auto">
@@ -286,28 +380,49 @@ export default function ShopAnalyticsDashboard({
             </thead>
             <tbody>
               {restocks.map((restock) => (
-                <tr key={restock.id} className="border-b align-top last:border-0">
+                <tr
+                  key={restock.id}
+                  className="border-b align-top last:border-0"
+                >
                   <td className="px-3 py-3">
                     <div>{formatDateTime(restock.createdAt)}</div>
-                    <div className="text-xs text-muted-foreground">{restock.id}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {restock.id}
+                    </div>
                   </td>
                   <td className="px-3 py-3">
                     <div>{restock.attendantName}</div>
-                    <div className="text-xs text-muted-foreground">{restock.attendantEmail}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {restock.attendantEmail}
+                    </div>
                   </td>
                   <td className="px-3 py-3">
                     {restock.items.map((item) => (
                       <div key={item.productId}>
                         {item.name} × {item.quantity}
-                        <span className="text-muted-foreground"> · buy {formatMoney(item.purchasePrice)} · sell {formatMoney(item.sellingPrice)}</span>
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · buy {formatMoney(item.purchasePrice)} · sell{" "}
+                          {formatMoney(item.sellingPrice)}
+                        </span>
                       </div>
                     ))}
                   </td>
-                  <td className="px-3 py-3 text-right font-medium">{formatMoney(restock.totalCost)}</td>
+                  <td className="px-3 py-3 text-right font-medium">
+                    {formatMoney(restock.totalCost)}
+                  </td>
                 </tr>
               ))}
               {!restocks.length && (
-                <tr><td className="px-3 py-8 text-center text-muted-foreground" colSpan={4}>No restock batches were recorded {periodLabels[period].toLowerCase()}.</td></tr>
+                <tr>
+                  <td
+                    className="px-3 py-8 text-center text-muted-foreground"
+                    colSpan={4}
+                  >
+                    No restock batches were recorded{" "}
+                    {periodLabels[period].toLowerCase()}.
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>
@@ -318,7 +433,8 @@ export default function ShopAnalyticsDashboard({
         <CardHeader>
           <CardTitle>Sales — {periodLabels[period]}</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Completed sales for the selected period, including the attendant and sale totals.
+            Completed sales for the selected period, including the attendant and
+            sale totals.
           </p>
         </CardHeader>
         <CardContent className="overflow-x-auto">
@@ -337,22 +453,36 @@ export default function ShopAnalyticsDashboard({
                 <tr key={sale.id} className="border-b align-top last:border-0">
                   <td className="px-3 py-3">
                     <div>{formatDateTime(sale.createdAt)}</div>
-                    <div className="text-xs text-muted-foreground">{sale.receiptNumber}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {sale.receiptNumber}
+                    </div>
                   </td>
                   <td className="px-3 py-3">{sale.cashierName}</td>
                   <td className="px-3 py-3">
                     {sale.items.map((item) => (
                       <div key={`${sale.id}-${item.productId}`}>
-                        {item.name} ({item.sku}) × {item.quantity} @ {formatMoney(item.sellingPrice)}
+                        {item.name} ({item.sku}) × {item.quantity} @{" "}
+                        {formatMoney(item.sellingPrice)}
                       </div>
                     ))}
                   </td>
-                  <td className="px-3 py-3 text-right">{formatMoney(sale.total)}</td>
-                  <td className="px-3 py-3 text-right">{formatMoney(sale.profit)}</td>
+                  <td className="px-3 py-3 text-right">
+                    {formatMoney(sale.total)}
+                  </td>
+                  <td className="px-3 py-3 text-right">
+                    {formatMoney(sale.profit)}
+                  </td>
                 </tr>
               ))}
               {!sales.length && (
-                <tr><td className="px-3 py-8 text-center text-muted-foreground" colSpan={5}>No sales were recorded {periodLabels[period].toLowerCase()}.</td></tr>
+                <tr>
+                  <td
+                    className="px-3 py-8 text-center text-muted-foreground"
+                    colSpan={5}
+                  >
+                    No sales were recorded {periodLabels[period].toLowerCase()}.
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>

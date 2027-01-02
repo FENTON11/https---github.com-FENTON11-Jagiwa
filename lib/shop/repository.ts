@@ -1,5 +1,6 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
 import { database } from "@/lib/auth";
 import type {
   ProductDocument,
@@ -18,10 +19,13 @@ import type {
 
 export const productsCollection =
   database.collection<ProductDocument>("shopProducts");
-export const salesCollection =
-  database.collection<SaleDocument>("shopSales");
+export const salesCollection = database.collection<SaleDocument>("shopSales");
 export const restocksCollection =
   database.collection<ShopRestockDocument>("shopRestocks");
+
+export function getShopAnalyticsCacheTag(organizationId: string) {
+  return `shop-analytics:${organizationId}`;
+}
 
 let indexesPromise: Promise<void> | undefined;
 
@@ -110,12 +114,23 @@ export async function getShopAnalyticsData(
   period: ShopAnalyticsPeriod,
 ): Promise<ShopAnalyticsData> {
   await ensureShopIndexes();
-  const now = new Date();
-  const [periodData, productComparisons] = await Promise.all([
-    getShopAnalyticsPeriodData(organizationId, organizationName, period),
-    getShopProductComparisons(organizationId, now),
-  ]);
-  return { ...periodData, productComparisons };
+  return withShopAnalyticsCache(
+    organizationId,
+    ["complete", organizationName, period],
+    async () => {
+      const now = new Date();
+      const [periodData, productComparisons] = await Promise.all([
+        loadShopAnalyticsPeriodData(
+          organizationId,
+          organizationName,
+          period,
+          now,
+        ),
+        getShopProductComparisons(organizationId, now),
+      ]);
+      return { ...periodData, productComparisons };
+    },
+  );
 }
 
 export async function getShopAnalyticsPeriodData(
@@ -125,6 +140,25 @@ export async function getShopAnalyticsPeriodData(
 ): Promise<ShopAnalyticsPeriodData> {
   await ensureShopIndexes();
   const now = new Date();
+  return withShopAnalyticsCache(
+    organizationId,
+    ["period", organizationName, period],
+    () =>
+      loadShopAnalyticsPeriodData(
+        organizationId,
+        organizationName,
+        period,
+        now,
+      ),
+  );
+}
+
+async function loadShopAnalyticsPeriodData(
+  organizationId: string,
+  organizationName: string,
+  period: ShopAnalyticsPeriod,
+  now: Date,
+): Promise<ShopAnalyticsPeriodData> {
   const { start, end } = getShopAnalyticsRange(period, now);
   const dateFilter = {
     organizationId,
@@ -141,6 +175,23 @@ export async function getShopAnalyticsPeriodData(
     sales: sales.map(toSaleDto),
     restocks: restocks.map(toRestockDto),
   };
+}
+
+function withShopAnalyticsCache<T>(
+  organizationId: string,
+  keyParts: string[],
+  load: () => Promise<T>,
+) {
+  const dateKey = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Nairobi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  return unstable_cache(load, ["shop-analytics", organizationId, dateKey, ...keyParts], {
+    tags: [getShopAnalyticsCacheTag(organizationId)],
+    revalidate: 300,
+  })();
 }
 
 async function getShopProductComparisons(
@@ -341,9 +392,10 @@ function getShopAnalyticsRange(period: ShopAnalyticsPeriod, now = new Date()) {
     end = shiftAnalyticsDate(start, 7);
   } else if (period === "month") {
     start = `${year}-${String(month).padStart(2, "0")}-01`;
-    end = month === 12
-      ? `${year + 1}-01-01`
-      : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+    end =
+      month === 12
+        ? `${year + 1}-01-01`
+        : `${year}-${String(month + 1).padStart(2, "0")}-01`;
   } else if (period === "year") {
     start = `${year}-01-01`;
     end = `${year + 1}-01-01`;
@@ -387,7 +439,12 @@ export async function getShopDashboardData(
       .limit(300)
       .toArray(),
     salesCollection
-      .aggregate<{ _id: null; salesCount: number; revenue: number; profit: number }>([
+      .aggregate<{
+        _id: null;
+        salesCount: number;
+        revenue: number;
+        profit: number;
+      }>([
         { $match: dateFilter },
         {
           $group: {
