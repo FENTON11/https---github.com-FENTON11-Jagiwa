@@ -10,7 +10,6 @@ import {
   YAxis,
 } from "recharts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -56,6 +55,56 @@ const periodOptions = [
   { value: "year", label: "This year" },
 ] as const;
 
+const downloadButtonClass =
+  "group border-primary/20 bg-gradient-to-r from-background to-primary/5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md";
+
+function formatPeriodRange(period: Period, now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Nairobi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const year = Number(parts.find((part) => part.type === "year")?.value);
+  const month = Number(parts.find((part) => part.type === "month")?.value);
+  const day = Number(parts.find((part) => part.type === "day")?.value);
+  const today = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  let start = today;
+  let end = shiftDate(today, 1);
+
+  if (period === "week") {
+    const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+    start = shiftDate(today, weekday === 0 ? -6 : 1 - weekday);
+    end = shiftDate(start, 7);
+  } else if (period === "month") {
+    start = `${year}-${String(month).padStart(2, "0")}-01`;
+    end =
+      month === 12
+        ? `${year + 1}-01-01`
+        : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  } else if (period === "year") {
+    start = `${year}-01-01`;
+    end = `${year + 1}-01-01`;
+  }
+
+  const formatDate = (value: string) =>
+    new Intl.DateTimeFormat("en-KE", {
+      dateStyle: "medium",
+      timeZone: "UTC",
+    }).format(new Date(`${value}T12:00:00Z`));
+  return `${formatDate(start)} – ${formatDate(shiftDate(end, -1))}`;
+}
+
+function shiftDate(value: string, days: number) {
+  const [year, month, day] = value.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  return [
+    shifted.getUTCFullYear(),
+    String(shifted.getUTCMonth() + 1).padStart(2, "0"),
+    String(shifted.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+}
+
 async function savePdfReport(
   organizationName: string,
   reportTitle: string,
@@ -66,7 +115,7 @@ async function savePdfReport(
     import("jspdf-autotable"),
   ]);
   const document = new jsPDF({
-    orientation: "landscape",
+    orientation: "portrait",
     unit: "pt",
     format: "a4",
   });
@@ -185,11 +234,7 @@ export default function ShopAnalyticsDashboard({
   const [analyticsByPeriod, setAnalyticsByPeriod] = useState<
     Partial<Record<Period, ShopAnalyticsData>>
   >(() => ({ month: data }));
-  const [salesMetricPeriod, setSalesMetricPeriod] = useState<Period>("month");
-  const [profitMetricPeriod, setProfitMetricPeriod] = useState<Period>("month");
-  const [stockUnitsCategory, setStockUnitsCategory] = useState("all");
-  const [stockValueCategory, setStockValueCategory] = useState("all");
-  const [metricCashierId, setMetricCashierId] = useState("all");
+  const [metricsPeriod, setMetricsPeriod] = useState<Period>("month");
   const [stockSearch, setStockSearch] = useState("");
   const [stockTableCategory, setStockTableCategory] = useState("all");
   const [salesTablePeriod, setSalesTablePeriod] = useState<Period>("month");
@@ -238,8 +283,7 @@ export default function ShopAnalyticsDashboard({
       try {
         await Promise.all(
           [
-            salesMetricPeriod,
-            profitMetricPeriod,
+            metricsPeriod,
             salesTablePeriod,
             restockTablePeriod,
           ].map(requestPeriodData),
@@ -267,16 +311,14 @@ export default function ShopAnalyticsDashboard({
       window.clearInterval(intervalId);
     };
   }, [
-    profitMetricPeriod,
+    metricsPeriod,
     requestPeriodData,
     restockTablePeriod,
-    salesMetricPeriod,
     salesTablePeriod,
   ]);
 
   const analyticsData = analyticsByPeriod.month ?? data;
-  const salesMetricData = analyticsByPeriod[salesMetricPeriod] ?? data;
-  const profitMetricData = analyticsByPeriod[profitMetricPeriod] ?? data;
+  const metricsData = analyticsByPeriod[metricsPeriod] ?? data;
   const salesTableData = analyticsByPeriod[salesTablePeriod] ?? data;
   const restockTableData = analyticsByPeriod[restockTablePeriod] ?? data;
   const comparison = analyticsData.productComparisons[comparisonPeriod];
@@ -320,30 +362,17 @@ export default function ShopAnalyticsDashboard({
     { value: "all", label: "All categories" },
     ...categories.map((category) => ({ value: category, label: category })),
   ];
-  const metricSales = salesMetricData.sales.filter(
-    (sale) => metricCashierId === "all" || sale.cashierId === metricCashierId,
-  );
-  const metricProfitSales = profitMetricData.sales.filter(
-    (sale) => metricCashierId === "all" || sale.cashierId === metricCashierId,
-  );
+  const metricSales = metricsData.sales;
   const revenue = metricSales.reduce((total, sale) => total + sale.total, 0);
-  const salesProfit = metricProfitSales.reduce(
+  const salesProfit = metricSales.reduce(
     (total, sale) => total + sale.profit,
     0,
   );
-  const stockUnitsProducts = analyticsData.products.filter(
-    (product) =>
-      stockUnitsCategory === "all" || product.category === stockUnitsCategory,
-  );
-  const stockValueProducts = analyticsData.products.filter(
-    (product) =>
-      stockValueCategory === "all" || product.category === stockValueCategory,
-  );
-  const stockCount = stockUnitsProducts.reduce(
+  const stockCount = analyticsData.products.reduce(
     (total, product) => total + product.stock,
     0,
   );
-  const stockValue = stockValueProducts.reduce(
+  const stockValue = analyticsData.products.reduce(
     (total, product) => total + product.stock * product.purchasePrice,
     0,
   );
@@ -420,12 +449,6 @@ export default function ShopAnalyticsDashboard({
     }
   }
 
-  const selectedMetricCashier =
-    attendantNames.get(metricCashierId) ?? "All salespeople";
-  const stockMetricFilters = [
-    stockUnitsCategory === "all" ? "All categories" : stockUnitsCategory,
-    stockValueCategory === "all" ? "All categories" : stockValueCategory,
-  ];
   const stockReportRows = filteredProducts.map((product) => [
     product.name,
     product.sku,
@@ -470,13 +493,13 @@ export default function ShopAnalyticsDashboard({
     filters: `Category: ${stockTableCategory === "all" ? "All" : stockTableCategory}; Search: ${stockSearch || "None"}`,
   };
   const restockReport: ReportSection = {
-    title: `Restock batches - ${periodLabels[restockTablePeriod]}`,
+    title: `Restock batches - ${formatPeriodRange(restockTablePeriod)}`,
     headers: ["Date", "Batch", "Attendant", "Products", "Purchase total"],
     rows: restockReportRows,
-    filters: `Period: ${periodLabels[restockTablePeriod]}; Attendant: ${restockAttendantId === "all" ? "All" : attendantNames.get(restockAttendantId) ?? "Selected"}; Search: ${restockSearch || "None"}`,
+    filters: `Date range: ${formatPeriodRange(restockTablePeriod)}; Attendant: ${restockAttendantId === "all" ? "All" : attendantNames.get(restockAttendantId) ?? "Selected"}; Search: ${restockSearch || "None"}`,
   };
   const salesReport: ReportSection = {
-    title: `Sales - ${periodLabels[salesTablePeriod]}`,
+    title: `Sales - ${formatPeriodRange(salesTablePeriod)}`,
     headers: [
       "Date",
       "Receipt",
@@ -487,7 +510,7 @@ export default function ShopAnalyticsDashboard({
       "Profit",
     ],
     rows: salesReportRows,
-    filters: `Period: ${periodLabels[salesTablePeriod]}; Cashier: ${salesTableCashierId === "all" ? "All" : attendantNames.get(salesTableCashierId) ?? "Selected"}; Payment: ${salesPaymentMethod === "all" ? "All" : salesPaymentMethod}; Search: ${salesSearch || "None"}`,
+    filters: `Date range: ${formatPeriodRange(salesTablePeriod)}; Cashier: ${salesTableCashierId === "all" ? "All" : attendantNames.get(salesTableCashierId) ?? "Selected"}; Payment: ${salesPaymentMethod === "all" ? "All" : salesPaymentMethod}; Search: ${salesSearch || "None"}`,
   };
   const fullReportSections: ReportSection[] = [
     {
@@ -497,26 +520,26 @@ export default function ShopAnalyticsDashboard({
         [
           "Sales revenue",
           formatMoney(revenue),
-          `${periodLabels[salesMetricPeriod]} - ${selectedMetricCashier}`,
+          formatPeriodRange(metricsPeriod),
         ],
         [
           "Transactions",
           metricSales.length.toLocaleString(),
-          `${periodLabels[salesMetricPeriod]} - ${selectedMetricCashier}`,
+          formatPeriodRange(metricsPeriod),
         ],
         [
           "Gross profit",
           formatMoney(salesProfit),
-          `${periodLabels[profitMetricPeriod]} - ${selectedMetricCashier}`,
+          formatPeriodRange(metricsPeriod),
         ],
         [
           "Available units",
           stockCount.toLocaleString(),
-          stockMetricFilters[0],
+          "Current stock",
         ],
-        ["Stock purchase value", formatMoney(stockValue), stockMetricFilters[1]],
+        ["Stock purchase value", formatMoney(stockValue), "Current stock"],
       ],
-      filters: "Each metric uses its selected filter",
+      filters: `Sales and profit date range: ${formatPeriodRange(metricsPeriod)}; Stock values are current snapshots`,
     },
     stockReport,
     restockReport,
@@ -542,11 +565,15 @@ export default function ShopAnalyticsDashboard({
         <div className="print:hidden flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
+            className={downloadButtonClass}
             onClick={() =>
               void downloadReport("Shop analytics report", fullReportSections)
             }
           >
-            <FileDown aria-hidden="true" />
+            <FileDown
+              aria-hidden="true"
+              className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-110"
+            />
             Download full PDF report
           </Button>
         </div>
@@ -554,16 +581,18 @@ export default function ShopAnalyticsDashboard({
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 print:hidden">
         <div>
-          <p className="text-sm font-medium">Metric salesperson filter</p>
+          <p className="text-sm font-medium">Metrics date range</p>
           <p className="text-xs text-muted-foreground">
-            Applies to sales and gross profit metrics only.
+            Applies to sales and gross profit. Stock figures show current totals.
           </p>
         </div>
         <FilterSelect
-          value={metricCashierId}
-          options={attendantOptions}
-          onChange={setMetricCashierId}
-          label="Filter metrics by salesperson"
+          value={metricsPeriod}
+          options={periodOptions.map((option) => ({ ...option }))}
+          onChange={(value) =>
+            void updatePeriod(value, metricsPeriod, setMetricsPeriod)
+          }
+          label="Filter metrics by date range"
         />
       </div>
 
@@ -571,70 +600,30 @@ export default function ShopAnalyticsDashboard({
         <MetricCard
           title="Sales"
           value={formatMoney(revenue)}
-          detail={`${metricSales.length} transactions · ${periodLabels[salesMetricPeriod]}`}
+          detail={`${metricSales.length} transactions · ${formatPeriodRange(metricsPeriod)}`}
           icon={ShoppingBag}
           className="border-0 bg-gradient-to-br from-emerald-600 to-green-900 text-white"
-          filter={
-            <FilterSelect
-              value={salesMetricPeriod}
-              options={periodOptions.map((option) => ({ ...option }))}
-              onChange={(value) =>
-                void updatePeriod(value, salesMetricPeriod, setSalesMetricPeriod)
-              }
-              label="Sales metric period"
-              className="w-full border-white/30 bg-white/10 text-white sm:w-36"
-            />
-          }
         />
         <MetricCard
           title="Gross profit"
           value={formatMoney(salesProfit)}
-          detail={periodLabels[profitMetricPeriod]}
+          detail={formatPeriodRange(metricsPeriod)}
           icon={TrendingUp}
           className="border-0 bg-gradient-to-br from-orange-500 to-rose-700 text-white"
-          filter={
-            <FilterSelect
-              value={profitMetricPeriod}
-              options={periodOptions.map((option) => ({ ...option }))}
-              onChange={(value) =>
-                void updatePeriod(value, profitMetricPeriod, setProfitMetricPeriod)
-              }
-              label="Profit metric period"
-              className="w-full border-white/30 bg-white/10 text-white sm:w-36"
-            />
-          }
         />
         <MetricCard
           title="Total Available stock"
           value={stockCount.toLocaleString()}
-          detail={`${stockUnitsCategory === "all" ? "Across all categories" : stockUnitsCategory}`}
+          detail="Across all categories · current stock"
           icon={Package}
           className="border-0 bg-gradient-to-br from-sky-600 to-blue-900 text-white"
-          filter={
-            <FilterSelect
-              value={stockUnitsCategory}
-              options={categoryOptions}
-              onChange={setStockUnitsCategory}
-              label="Stock units category"
-              className="w-full border-white/30 bg-white/10 text-white sm:w-36"
-            />
-          }
         />
         <MetricCard
           title="Stock purchase value"
           value={formatMoney(stockValue)}
-          detail={`${stockValueCategory === "all" ? "All categories" : stockValueCategory} at buying price`}
+          detail="All categories at buying price · current stock"
           icon={Package}
           className="border-0 bg-gradient-to-br from-violet-600 to-indigo-900 text-white"
-          filter={
-            <FilterSelect
-              value={stockValueCategory}
-              options={categoryOptions}
-              onChange={setStockValueCategory}
-              label="Stock value category"
-              className="w-full border-white/30 bg-white/10 text-white sm:w-36"
-            />
-          }
         />
       </section>
 
@@ -753,11 +742,15 @@ export default function ShopAnalyticsDashboard({
             <Button
               variant="outline"
               size="sm"
+              className={downloadButtonClass}
               onClick={() =>
                 void downloadReport("Available stock report", [stockReport])
               }
             >
-              <Download aria-hidden="true" />
+              <Download
+                aria-hidden="true"
+                className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-110"
+              />
               Download PDF
             </Button>
           </div>
@@ -849,11 +842,15 @@ export default function ShopAnalyticsDashboard({
             <Button
               variant="outline"
               size="sm"
+              className={downloadButtonClass}
               onClick={() =>
                 void downloadReport("Restock batches report", [restockReport])
               }
             >
-              <Download aria-hidden="true" />
+              <Download
+                aria-hidden="true"
+                className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-110"
+              />
               Download PDF
             </Button>
           </div>
@@ -963,11 +960,15 @@ export default function ShopAnalyticsDashboard({
             <Button
               variant="outline"
               size="sm"
+              className={downloadButtonClass}
               onClick={() =>
                 void downloadReport("Sales report", [salesReport])
               }
             >
-              <Download aria-hidden="true" />
+              <Download
+                aria-hidden="true"
+                className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-110"
+              />
               Download PDF
             </Button>
           </div>
@@ -1035,14 +1036,12 @@ function MetricCard({
   value,
   detail,
   icon: Icon,
-  filter,
   className,
 }: {
   title: string;
   value: string;
   detail: string;
   icon: typeof Package;
-  filter: ReactNode;
   className: string;
 }) {
   return (
@@ -1052,7 +1051,6 @@ function MetricCard({
           <CardTitle className="text-sm font-medium">{title}</CardTitle>
           <Icon className="size-5 text-white/80" aria-hidden="true" />
         </div>
-        {filter}
       </CardHeader>
       <CardContent>
         <div className="text-2xl font-semibold tracking-tight">{value}</div>
